@@ -13,12 +13,14 @@
   css.textContent = [
     '.sp{color:var(--seat-ink,#2b1606)}',
     '.sp-left{font-size:15px;margin:0 0 14px}',
-    '.sp-screen{height:10px;border-radius:50% 50% 0 0/100% 100% 0 0;background:var(--seat-ink,#2b1606);opacity:.75;margin:0 calc(4.5em + 10px) 6px}',
-    '.sp-screen-l{text-align:center;font-size:13px;margin:0 0 16px;opacity:.8}',
-    '.sp-row{display:grid;grid-template-columns:4.5em repeat(var(--per,4),minmax(0,1fr)) 4.5em;gap:10px;align-items:center;margin-bottom:10px}',
+    '.sp-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--per,4),minmax(46px,64px)) minmax(0,1fr);gap:10px;align-items:center;margin-bottom:10px}',
     '.sp-row.back{margin-top:16px}',
-    '.sp-rl{font-size:14px}',
-    '.sp-seat{min-height:48px;border-radius:10px 10px 6px 6px;border:2px solid var(--seat-ink,#2b1606);background:var(--seat-panel,rgba(255,255,255,.35));color:var(--seat-ink,#2b1606);font-family:inherit;font-weight:600;font-size:15px;line-height:1;cursor:pointer}',
+    '.sp-mid{grid-column:2 / span var(--per,4)}',
+    '.sp-screen{height:10px;border-radius:50% 50% 0 0/100% 100% 0 0;background:var(--seat-ink,#2b1606);opacity:.75}',
+    '.sp-screen-l{text-align:center;font-size:13px;margin:6px 0 6px;opacity:.8}',
+    '.sp-rl{font-size:14px;justify-self:end;white-space:nowrap}',
+    '@media (max-width:480px){.sp-rw{display:none}}',
+    '.sp-seat{min-height:48px;min-width:0;padding:0;border-radius:10px 10px 6px 6px;border:2px solid var(--seat-ink,#2b1606);background:var(--seat-panel,rgba(255,255,255,.35));color:var(--seat-ink,#2b1606);font-family:inherit;font-weight:600;font-size:15px;line-height:1;cursor:pointer}',
     '.sp-seat:focus-visible{outline:3px solid #fff;outline-offset:2px}',
     '.sp-seat.sel{background:var(--seat-ink,#2b1606);color:var(--seat-accent,#f6d27a)}',
     '.sp-seat.taken{background:var(--seat-taken,rgba(43,22,6,.18));border-style:dashed;cursor:not-allowed;opacity:.6}',
@@ -64,10 +66,10 @@
     const g = state.guest;
     const canEdit = !!g && ev.open;
     let html = '<div class="sp"><p class="sp-left"><b>' + state.left + ' of ' + state.total + '</b> seats left</p>';
-    html += '<div class="sp-screen" aria-hidden="true"></div><p class="sp-screen-l">Screen</p>';
+    html += '<div class="sp-row" style="--per:' + ev.perRow + '"><span></span><div class="sp-mid"><div class="sp-screen" aria-hidden="true"></div><p class="sp-screen-l">Screen</p></div><span></span></div>';
     for (let r = 0; r < ev.rows; r++) {
       const letter = String.fromCharCode(65 + r);
-      html += '<div class="sp-row' + (r > 0 ? ' back' : '') + '" style="--per:' + ev.perRow + '"><span class="sp-rl">Row ' + letter + '</span>';
+      html += '<div class="sp-row' + (r > 0 ? ' back' : '') + '" style="--per:' + ev.perRow + '"><span class="sp-rl"><span class="sp-rw">Row </span>' + letter + '</span>';
       for (let s = 1; s <= ev.perRow; s++) {
         const id = letter + s;
         const taken = state.seats[id] && !state.seats[id].mine;
@@ -77,7 +79,7 @@
         html += '<button type="button" class="' + cls + '" data-seat="' + id + '" aria-pressed="' + sel + '" aria-label="' + label + '"' +
           (taken || !canEdit ? ' disabled' : '') + '>' + id + '</button>';
       }
-      html += '</div>';
+      html += '<span></span></div>';
     }
     html += '<div class="sp-key"><span><i></i>Open</span><span><i class="k2"></i>Yours</span><span><i class="k3"></i>Taken</span></div>';
     if (canEdit) {
