@@ -193,6 +193,20 @@ footer{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--d
 .snd-btn:hover,.snd-btn:focus-visible{color:var(--amber);border-color:var(--amber);outline:none}
 @media (max-width:640px){.status-grid{grid-template-columns:1fr 1fr}.orders{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.sep,.cursor,.dot.alert{animation:none}}
+.berths{border:1px solid var(--line);background:var(--panel);padding:16px 14px;--seat-ink:var(--amber);--seat-accent:var(--hull);--seat-panel:transparent;--seat-taken:rgba(139,145,136,.12)}
+#seats .sp{color:var(--text);max-width:560px}
+#seats .sp-left{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+#seats .sp-left b{color:var(--amber);font-weight:500}
+#seats .sp-screen-l,#seats .sp-rl,#seats .sp-key{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#seats .sp-seat{font-family:var(--mono);font-weight:500;border-radius:3px;border-width:1px}
+#seats .sp-seat.taken{border-color:var(--dim);color:var(--dim)}
+#seats .sp-key i{border-width:1px;border-radius:2px}
+#seats .sp-f{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#seats .sp-f input{border:1px solid var(--line);border-radius:3px;background:var(--hull);color:var(--text);text-transform:none;letter-spacing:0;font-family:var(--body)}
+#seats .sp-f input:focus{border-color:var(--amber);outline:none}
+#seats .sp-c{font-size:14px;color:var(--text)}
+#seats .sp-btn{border-radius:3px;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+#seats .sp-msg{font-family:var(--mono);font-size:13px;color:var(--amber)}
 </style>
 </head>
 <body>
@@ -200,6 +214,7 @@ footer{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--d
   <header>
     <div class="eyebrow">Commercial towing vehicle Nostromo · Reg. 180924609</div>
     <div class="interrupt" id="interrupt" hidden><b>MU/TH/UR · Priority interrupt</b><span id="interrupt-txt"></span></div>
+    <div class="interrupt" id="mission" hidden><b>MU/TH/UR · Mission status</b><span id="mission-txt"></span></div>
     <h1>Nostromo Movie Night</h1>
     <p class="sub">You're on the crew manifest. <b>Alien</b> and <b>Aliens</b>, back to back on the big screen. <b>Saturday, April 24, 2027.</b> Doors at 4:30 PM.</p>
     <div class="ctl-row"><button class="tel-btn" id="tel-open" type="button">View telemetry</button><a class="mu-btn" href="mother/">Interface with MU/TH/UR</a><button class="snd-btn" id="snd-btn" type="button" aria-pressed="false">Ship audio · Off</button></div>
@@ -244,12 +259,17 @@ footer{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--d
     </table></div>
   </section>
 
+  <section class="stack" aria-labelledby="berth-h">
+    <div class="section-head"><h2 id="berth-h">Berth assignments</h2><span class="when">Confirm by Apr 10</span></div>
+    <div class="berths"><div id="seats" data-event="nostromo-2027" data-saved="Berth confirmed. See you aboard." data-api="https://script.google.com/macros/s/AKfycbyRXZxmWNSzwt_iF-btxv6G0zm_Z8QSy7jmjOddUjEmkyGQ8YJEmEafvI9QJj4nOUJU/exec"></div></div>
+  </section>
+
   <section class="stack" aria-labelledby="orders-h">
     <div class="section-head"><h2 id="orders-h">Crew orders</h2><span class="when">Read before boarding</span></div>
     <div class="orders">
       <div><h3>Uniform</h3><p>Costumes encouraged, never required. Ship crew, colonial marines and synthetics all welcome.</p></div>
-      <div><h3>Rations</h3><p>Dinner and drinks are provided. Let the captain know about any dietary needs when you RSVP.</p></div>
-      <div><h3>Confirm berth</h3><p>Please RSVP by April 10. Seating is limited and every seat has your name on it.</p></div>
+      <div><h3>Rations</h3><p>Dinner and drinks are provided. Reply to your berth confirmation email with any dietary needs.</p></div>
+      <div><h3>Confirm berth</h3><p>Claim your berth above by April 10. Seating is limited and every seat has your name on it.</p></div>
     </div>
   </section>
 
@@ -838,5 +858,23 @@ try { console.log("%cWEYLAND-YUTANI CORP // SCIENCE DIVISION%c\nInterface 2037 m
 tick();
 setInterval(tick, 1000);
 </script>
+<script>
+{
+  const sub = document.querySelector(".sub");
+  document.addEventListener("seats:guest", e => {
+    const first = sub && sub.firstChild;
+    if (first && first.nodeType === 3) first.textContent = String(e.detail.name).slice(0, 40) + ", you're on the crew manifest. ";
+  });
+  document.addEventListener("seats:event", e => {
+    const st = (e.detail || {}).status;
+    const box = document.getElementById("mission");
+    const msg = { canceled: "Mission scrubbed. This descent is canceled. Thank you for signing on, crew.",
+      postponed: "Descent on hold. New arrival date to follow. Your berths are held." }[st];
+    box.hidden = !msg;
+    if (msg) document.getElementById("mission-txt").textContent = msg;
+  });
+}
+</script>
+<script src="/movienight/seats.js"></script>
 </body>
 </html>
