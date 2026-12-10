@@ -2,7 +2,7 @@
    <div id="seats" data-event="EVENT_ID" data-api="WEB_APP_URL"></div>
    <script src="/movienight/seats.js"></script>
    The guest code comes from the link's #hash. Theme with --seat-ink, --seat-accent, --seat-panel, --seat-taken.
-   Optional data-saved sets the message shown after a successful save.
+   Optional data-saved sets the message shown after a successful save; data-word renames a seat (e.g. cryo-pod).
    Fires seats:event {status, start:{y,m,d,h,mi}, ...} and seats:guest {name, ...} so the page can update itself. */
 (function () {
   const root = document.getElementById('seats');
@@ -10,6 +10,9 @@
   const API = root.dataset.api;
   const EVENT = root.dataset.event;
   const code = decodeURIComponent((location.hash || '').slice(1)).trim();
+  const W = root.dataset.word || 'seat';
+  const Wn = n => n === 1 ? W : W + 's';
+  const Wc = W.charAt(0).toUpperCase() + W.slice(1);
 
   const css = document.createElement('style');
   css.textContent = [
@@ -55,8 +58,8 @@
   }
 
   function saveLabel() {
-    if (!picked.size) return mine().length ? 'Release my seats' : 'Save';
-    return 'Save my ' + picked.size + (picked.size === 1 ? ' seat' : ' seats');
+    if (!picked.size) return mine().length ? 'Release my ' + Wn(2) : 'Save';
+    return 'Save my ' + picked.size + ' ' + Wn(picked.size);
   }
 
   function render(msg) {
@@ -68,10 +71,10 @@
     const g = state.guest;
     const canEdit = !!g && ev.open;
     if (ev.status === 'canceled') {
-      root.innerHTML = '<div class="sp"><p class="sp-msg">' + esc(msg || 'This night has been canceled, so seats are no longer available. Thanks for reserving.') + '</p></div>';
+      root.innerHTML = '<div class="sp"><p class="sp-msg">' + esc(msg || 'This night has been canceled, so ' + Wn(2) + ' are no longer available. Thanks for reserving.') + '</p></div>';
       return;
     }
-    let html = '<div class="sp"><p class="sp-left"><b>' + state.left + ' of ' + state.total + '</b> seats left</p>';
+    let html = '<div class="sp"><p class="sp-left"><b>' + state.left + ' of ' + state.total + '</b> ' + Wn(2) + ' left</p>';
     html += '<div class="sp-row" style="--per:' + ev.perRow + '"><span></span><div class="sp-mid"><div class="sp-screen" aria-hidden="true"></div><p class="sp-screen-l">Screen</p></div><span></span></div>';
     for (let r = 0; r < ev.rows; r++) {
       const letter = String.fromCharCode(65 + r);
@@ -96,10 +99,10 @@
     let note = msg;
     if (!note) {
       if (!g) note = code ? 'This link isn’t on the guest list. Check the link from your invite.' : 'Seats are by invitation. Open the personal link from your invite to choose yours.';
-      else if (ev.status === 'postponed') note = mine().length ? 'This night is postponed. Your seats (' + mine().sort().join(', ') + ') are held until the new date is set.' : 'This night is postponed. Seat changes are paused until the new date is set.';
-      else if (!ev.open) note = mine().length ? 'Seat requests are closed. Your seats: ' + mine().sort().join(', ') + '.' : 'Seat requests are closed.';
-      else if (mine().length) note = 'You’re in seats ' + mine().sort().join(', ') + '. Change them any time before the night.';
-      else note = 'Pick up to ' + g.maxSeats + (g.maxSeats === 1 ? ' seat' : ' seats') + ', then save.';
+      else if (ev.status === 'postponed') note = mine().length ? 'This night is postponed. Your ' + Wn(2) + ' (' + mine().sort().join(', ') + ') are held until the new date is set.' : 'This night is postponed. ' + Wc + ' changes are paused until the new date is set.';
+      else if (!ev.open) note = mine().length ? Wc + ' requests are closed. Your ' + Wn(2) + ': ' + mine().sort().join(', ') + '.' : Wc + ' requests are closed.';
+      else if (mine().length) note = 'You’re in ' + Wn(mine().length) + ' ' + mine().sort().join(', ') + '. Change them any time before the night.';
+      else note = 'Pick up to ' + g.maxSeats + ' ' + Wn(g.maxSeats) + ', then save.';
     }
     html += '<p class="sp-msg" role="status">' + esc(note) + '</p></div>';
     root.innerHTML = html;
@@ -133,7 +136,7 @@
       const id = seat.dataset.seat;
       if (picked.has(id)) picked.delete(id);
       else if (picked.size < state.guest.maxSeats) picked.add(id);
-      else { render('Your invite covers ' + state.guest.maxSeats + ' seats. Tap one of yours to swap it.'); return; }
+      else { render('Your invite covers ' + state.guest.maxSeats + ' ' + Wn(state.guest.maxSeats) + '. Tap one of yours to swap it.'); return; }
       render();
       return;
     }
@@ -151,7 +154,7 @@
         busy = false;
         if (data.ok) {
           apply(data);
-          render(picked.size ? (root.dataset.saved || 'Saved. See you there.') : 'Saved. No seats held right now.');
+          render(picked.size ? (root.dataset.saved || 'Saved. See you there.') : 'Saved. No ' + Wn(2) + ' held right now.');
         } else {
           await load();
           render(data.error);
