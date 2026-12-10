@@ -13,9 +13,9 @@
   css.textContent = [
     '.sp{color:var(--seat-ink,#2b1606)}',
     '.sp-left{font-size:15px;margin:0 0 14px}',
-    '.sp-screen{height:10px;border-radius:50% 50% 0 0/100% 100% 0 0;background:var(--seat-ink,#2b1606);opacity:.75;margin:0 8% 6px}',
+    '.sp-screen{height:10px;border-radius:50% 50% 0 0/100% 100% 0 0;background:var(--seat-ink,#2b1606);opacity:.75;margin:0 calc(4.5em + 10px) 6px}',
     '.sp-screen-l{text-align:center;font-size:13px;margin:0 0 16px;opacity:.8}',
-    '.sp-row{display:grid;grid-template-columns:4.5em repeat(var(--per,4),minmax(0,1fr));gap:10px;align-items:center;margin-bottom:10px}',
+    '.sp-row{display:grid;grid-template-columns:4.5em repeat(var(--per,4),minmax(0,1fr)) 4.5em;gap:10px;align-items:center;margin-bottom:10px}',
     '.sp-row.back{margin-top:16px}',
     '.sp-rl{font-size:14px}',
     '.sp-seat{min-height:48px;border-radius:10px 10px 6px 6px;border:2px solid var(--seat-ink,#2b1606);background:var(--seat-panel,rgba(255,255,255,.35));color:var(--seat-ink,#2b1606);font-family:inherit;font-weight:600;font-size:15px;line-height:1;cursor:pointer}',
