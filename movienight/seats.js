@@ -2,6 +2,7 @@
    <div id="seats" data-event="EVENT_ID" data-api="WEB_APP_URL"></div>
    <script src="/movienight/seats.js"></script>
    The guest code comes from the link's #hash. Theme with --seat-ink, --seat-accent, --seat-panel, --seat-taken.
+   Optional data-saved sets the message shown after a successful save.
    Fires seats:event {status, start:{y,m,d,h,mi}, ...} and seats:guest {name, ...} so the page can update itself. */
 (function () {
   const root = document.getElementById('seats');
@@ -150,7 +151,7 @@
         busy = false;
         if (data.ok) {
           apply(data);
-          render(picked.size ? 'Saved. See you on the red carpet.' : mine().length ? 'Saved.' : 'Saved. No seats held right now.');
+          render(picked.size ? (root.dataset.saved || 'Saved. See you there.') : 'Saved. No seats held right now.');
         } else {
           await load();
           render(data.error);
