@@ -1,7 +1,8 @@
 /* Movie night seat picker. Reusable on any invite page:
    <div id="seats" data-event="EVENT_ID" data-api="WEB_APP_URL"></div>
    <script src="/movienight/seats.js"></script>
-   The guest code comes from the link's #hash. Theme with --seat-ink, --seat-accent, --seat-panel, --seat-taken. */
+   The guest code comes from the link's #hash. Theme with --seat-ink, --seat-accent, --seat-panel, --seat-taken.
+   Fires seats:event {status, start:{y,m,d,h,mi}, ...} and seats:guest {name, ...} so the page can update itself. */
 (function () {
   const root = document.getElementById('seats');
   if (!root) return;
@@ -65,6 +66,10 @@
     const ev = state.event;
     const g = state.guest;
     const canEdit = !!g && ev.open;
+    if (ev.status === 'canceled') {
+      root.innerHTML = '<div class="sp"><p class="sp-msg">' + esc(msg || 'This night has been canceled, so seats are no longer available. Thanks for reserving.') + '</p></div>';
+      return;
+    }
     let html = '<div class="sp"><p class="sp-left"><b>' + state.left + ' of ' + state.total + '</b> seats left</p>';
     html += '<div class="sp-row" style="--per:' + ev.perRow + '"><span></span><div class="sp-mid"><div class="sp-screen" aria-hidden="true"></div><p class="sp-screen-l">Screen</p></div><span></span></div>';
     for (let r = 0; r < ev.rows; r++) {
@@ -90,6 +95,7 @@
     let note = msg;
     if (!note) {
       if (!g) note = code ? 'This link isn’t on the guest list. Check the link from your invite.' : 'Seats are by invitation. Open the personal link from your invite to choose yours.';
+      else if (ev.status === 'postponed') note = mine().length ? 'This night is postponed. Your seats (' + mine().sort().join(', ') + ') are held until the new date is set.' : 'This night is postponed. Seat changes are paused until the new date is set.';
       else if (!ev.open) note = mine().length ? 'Seat requests are closed. Your seats: ' + mine().sort().join(', ') + '.' : 'Seat requests are closed.';
       else if (mine().length) note = 'You’re in seats ' + mine().sort().join(', ') + '. Change them any time before the night.';
       else note = 'Pick up to ' + g.maxSeats + (g.maxSeats === 1 ? ' seat' : ' seats') + ', then save.';
@@ -105,6 +111,7 @@
     }
     state = data;
     picked = new Set(mine());
+    root.dispatchEvent(new CustomEvent('seats:event', { bubbles: true, detail: state.event }));
     if (state.guest) { email = state.guest.email || ''; notify = !!state.guest.notify; }
     if (state.guest) root.dispatchEvent(new CustomEvent('seats:guest', { bubbles: true, detail: state.guest }));
     return true;
