@@ -260,16 +260,16 @@ footer{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--d
   </section>
 
   <section class="stack" aria-labelledby="berth-h">
-    <div class="section-head"><h2 id="berth-h">Berth assignments</h2><span class="when">Confirm by Apr 10</span></div>
-    <div class="berths"><div id="seats" data-event="nostromo-2027" data-saved="Berth confirmed. See you aboard." data-api="https://script.google.com/macros/s/AKfycbyRXZxmWNSzwt_iF-btxv6G0zm_Z8QSy7jmjOddUjEmkyGQ8YJEmEafvI9QJj4nOUJU/exec"></div></div>
+    <div class="section-head"><h2 id="berth-h">Cryo-pod assignments</h2><span class="when">Confirm by Apr 10</span></div>
+    <div class="berths"><div id="seats" data-event="nostromo-2027" data-word="cryo-pod" data-saved="Boarding confirmed. See you in hypersleep." data-api="https://script.google.com/macros/s/AKfycbyRXZxmWNSzwt_iF-btxv6G0zm_Z8QSy7jmjOddUjEmkyGQ8YJEmEafvI9QJj4nOUJU/exec"></div></div>
   </section>
 
   <section class="stack" aria-labelledby="orders-h">
     <div class="section-head"><h2 id="orders-h">Crew orders</h2><span class="when">Read before boarding</span></div>
     <div class="orders">
       <div><h3>Uniform</h3><p>Costumes encouraged, never required. Ship crew, colonial marines and synthetics all welcome.</p></div>
-      <div><h3>Rations</h3><p>Dinner and drinks are provided. Reply to your berth confirmation email with any dietary needs.</p></div>
-      <div><h3>Confirm berth</h3><p>Claim your berth above by April 10. Seating is limited and every seat has your name on it.</p></div>
+      <div><h3>Rations</h3><p>Dinner and drinks are provided. Reply to your boarding pass email with any dietary needs.</p></div>
+      <div><h3>Claim a cryo-pod</h3><p>Claim your cryo-pod above by April 10. Seating is limited and every seat has your name on it.</p></div>
     </div>
   </section>
 
@@ -344,8 +344,8 @@ const LOG = [
   [SLEEP,                      "Course burn complete. Crew returning to hypersleep for the transit."],
   [new Date(2027,0,31),        "Engineering reports the theater deck is nearly complete."],
   [new Date(2027,1,28),        "Save-the-date transmission sent to all crew."],
-  [new Date(2027,2,24),        "Boarding orders transmitted. Crew asked to confirm berths by April 10."],
-  [new Date(2027,3,10),        "Crew manifest locked. Berth assignments in progress."],
+  [new Date(2027,2,24),        "Boarding orders transmitted. Crew asked to claim cryo-pods by April 10."],
+  [new Date(2027,3,10),        "Crew manifest locked. Cryo-pod assignments in progress."],
   [REVIVE,                     "Crew revived for final approach. Entering the Zeta² Reticuli system."],
   [new Date(2027,3,23),        "Galley stocked. Preparing for descent."],
   [new Date(2027,3,24,16,30),  "Crew boarding. Proceed to the theater."],
@@ -869,7 +869,7 @@ setInterval(tick, 1000);
     const st = (e.detail || {}).status;
     const box = document.getElementById("mission");
     const msg = { canceled: "Mission scrubbed. This descent is canceled. Thank you for signing on, crew.",
-      postponed: "Descent on hold. New arrival date to follow. Your berths are held." }[st];
+      postponed: "Descent on hold. New arrival date to follow. Your cryo-pods are held." }[st];
     box.hidden = !msg;
     if (msg) document.getElementById("mission-txt").textContent = msg;
   });
