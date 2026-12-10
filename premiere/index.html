@@ -99,11 +99,11 @@ h2{font-family:Limelight,Georgia,serif;font-weight:400;font-size:clamp(24px,3.4v
           <section>
             <h2>The evening</h2>
             <ol class="runs" id="runs">
-              <li><span class="t">6:30</span><span>Doors and cocktail hour<small>Signature drinks and fresh popcorn at the concession stand</small></span></li>
-              <li><span class="t">7:00</span><span>Red carpet arrivals<small>Walk the carpet, pose for the paparazzi</small></span></li>
-              <li><span class="t">7:20</span><span>Ribbon cutting<small>The theater officially re-opens</small></span></li>
-              <li><span class="t">7:30</span><span>Feature presentation<small>Top Gun: Maverick in 4K and Dolby Atmos</small></span></li>
-              <li><span class="t">9:45</span><span>Critics' panel<small>Drinks, verdicts and scorecards</small></span></li>
+              <li><span class="t" data-min="0">6:30</span><span>Doors and cocktail hour<small>Signature drinks and fresh popcorn at the concession stand</small></span></li>
+              <li><span class="t" data-min="30">7:00</span><span>Red carpet arrivals<small>Walk the carpet, pose for the paparazzi</small></span></li>
+              <li><span class="t" data-min="50">7:20</span><span>Ribbon cutting<small>The theater officially re-opens</small></span></li>
+              <li><span class="t" data-min="60">7:30</span><span>Feature presentation<small>Top Gun: Maverick in 4K and Dolby Atmos</small></span></li>
+              <li><span class="t" data-min="195">9:45</span><span>Critics' panel<small>Drinks, verdicts and scorecards</small></span></li>
             </ol>
           </section>
           <section class="facts">
@@ -139,28 +139,22 @@ h2{font-family:Limelight,Georgia,serif;font-weight:400;font-size:clamp(24px,3.4v
   const EVENT = {
     title: "Theater grand re-opening: Top Gun: Maverick",
     start: new Date(2027, 1, 6, 18, 30),
-    feature: new Date(2027, 1, 6, 19, 30),
-    hours: 4
+    hours: 4,
+    status: "open"
   };
   const pad = n => String(n).padStart(2, "0");
   const el = id => document.getElementById(id);
   const dayFmt = new Intl.DateTimeFormat("en-US", {weekday: "long", month: "long", day: "numeric", year: "numeric"});
   const timeFmt = new Intl.DateTimeFormat("en-US", {hour: "numeric", minute: "2-digit"});
-  el("when").textContent = dayFmt.format(EVENT.start) + ", doors at " + timeFmt.format(EVENT.start).toLowerCase();
-  el("when2").textContent = dayFmt.format(EVENT.start);
-
+  const short = d => timeFmt.format(d).replace(/\s?[AP]M$/, "");
   const g = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const end = new Date(EVENT.start.getTime() + EVENT.hours * 3600e3);
-  el("cal").href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" +
-    encodeURIComponent(EVENT.title) + "&dates=" + g(EVENT.start) + "/" + g(end) +
-    "&details=" + encodeURIComponent("Red carpet arrivals, then the feature. Black tie optional.");
-
-  document.addEventListener("seats:guest", e => { el("guest").textContent = String(e.detail.name).slice(0, 40); });
+  let timer = null;
 
   const tick = () => {
-    let ms = EVENT.start - new Date();
+    const ms = EVENT.start - new Date();
     if (ms <= 0) {
       el("clock").style.display = "none";
+      el("live").textContent = "Now showing. Come on in.";
       el("live").style.display = "block";
       return false;
     }
@@ -171,7 +165,42 @@ h2{font-family:Limelight,Georgia,serif;font-weight:400;font-size:clamp(24px,3.4v
     el("s").textContent = pad(s % 60);
     return true;
   };
-  if (tick()) { const timer = setInterval(() => { if (!tick()) clearInterval(timer); }, 1000); }
+
+  const paint = () => {
+    clearInterval(timer);
+    const off = EVENT.status === "canceled" || EVENT.status === "postponed";
+    if (off) {
+      el("clock").style.display = "none";
+      el("live").textContent = EVENT.status === "canceled" ? "This night is canceled" : "Postponed. New date coming soon.";
+      el("live").style.display = "block";
+      el("when").textContent = EVENT.status === "canceled" ? "Thanks for reserving. We hope to see you at the next one." : "Your seats are held until the new date is set.";
+      el("when2").textContent = EVENT.status === "canceled" ? "Canceled" : "Postponed, new date to come";
+      el("cal").style.display = "none";
+      return;
+    }
+    el("clock").style.display = "";
+    el("live").style.display = "none";
+    el("cal").style.display = "";
+    el("when").textContent = dayFmt.format(EVENT.start) + ", doors at " + timeFmt.format(EVENT.start).toLowerCase();
+    el("when2").textContent = dayFmt.format(EVENT.start);
+    document.querySelectorAll(".runs .t[data-min]").forEach(t => {
+      t.textContent = short(new Date(EVENT.start.getTime() + Number(t.dataset.min) * 60000));
+    });
+    const end = new Date(EVENT.start.getTime() + EVENT.hours * 3600e3);
+    el("cal").href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" +
+      encodeURIComponent(EVENT.title) + "&dates=" + g(EVENT.start) + "/" + g(end) +
+      "&details=" + encodeURIComponent("Red carpet arrivals, then the feature. Black tie optional.");
+    if (tick()) timer = setInterval(() => { if (!tick()) clearInterval(timer); }, 1000);
+  };
+
+  document.addEventListener("seats:event", e => {
+    const ev = e.detail || {};
+    if (ev.start && ev.start.y) EVENT.start = new Date(ev.start.y, ev.start.m - 1, ev.start.d, ev.start.h, ev.start.mi);
+    if (ev.status) EVENT.status = ev.status;
+    paint();
+  });
+  document.addEventListener("seats:guest", e => { el("guest").textContent = String(e.detail.name).slice(0, 40); });
+  paint();
 }
 </script>
 </body>
