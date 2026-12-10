@@ -2,7 +2,8 @@
    <div id="seats" data-event="EVENT_ID" data-api="WEB_APP_URL"></div>
    <script src="/movienight/seats.js"></script>
    The guest code comes from the link's #hash. Theme with --seat-ink, --seat-accent, --seat-panel, --seat-taken.
-   Optional data-saved sets the message shown after a successful save; data-word renames a seat (e.g. cryo-pod).
+   Optional data-saved sets the message shown after a successful save; data-word renames a seat (e.g. cryo-pod);
+   data-declined sets the message shown to a guest who tapped Can't make it.
    Fires seats:event {status, start:{y,m,d,h,mi}, ...} and seats:guest {name, ...} so the page can update itself. */
 (function () {
   const root = document.getElementById('seats');
@@ -39,7 +40,12 @@
     '.sp-f{display:block;font-size:14px;margin:16px 0 0}',
     '.sp-f input{display:block;width:100%;max-width:360px;min-height:44px;margin-top:4px;padding:0 12px;border-radius:8px;border:2px solid var(--seat-ink,#2b1606);background:var(--seat-panel,rgba(255,255,255,.5));color:var(--seat-ink,#2b1606);font-family:inherit;font-size:16px}',
     '.sp-c{display:flex;align-items:center;gap:8px;font-size:15px;margin-top:10px;min-height:32px}',
-    '.sp-c input{width:20px;height:20px;accent-color:var(--seat-ink,#2b1606)}'
+    '.sp-c input{width:20px;height:20px;accent-color:var(--seat-ink,#2b1606)}',
+    '.sp-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}',
+    '.sp-no{min-height:44px;padding:0 4px;border:0;background:none;color:var(--seat-ink,#2b1606);font-family:inherit;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;margin-top:12px;opacity:.85}',
+    '.sp-no.alt{min-height:44px;padding:0 20px;border-radius:999px;border:2px solid var(--seat-ink,#2b1606);text-decoration:none;opacity:1}',
+    '.sp-ask{margin:14px 0 0;padding:12px 14px;border:2px dashed var(--seat-ink,#2b1606);border-radius:10px}',
+    '.sp-ask p{margin:0}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -48,6 +54,7 @@
   let busy = false;
   let email = '';
   let notify = false;
+  let asking = false;
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const mine = () => Object.keys(state.seats).filter(k => state.seats[k].mine);
@@ -94,13 +101,23 @@
     if (canEdit) {
       html += '<label class="sp-f">Email for updates (optional)<input id="sp-email" type="email" autocomplete="email" value="' + esc(email) + '"></label>';
       html += '<label class="sp-c"><input id="sp-notify" type="checkbox"' + (notify ? ' checked' : '') + '> Notify me of changes to this night</label>';
-      html += '<button type="button" class="sp-btn" id="sp-save"' + (dirty() && !busy ? '' : ' disabled') + '>' + (busy ? 'Saving…' : saveLabel()) + '</button>';
+      if (asking) {
+        const held = mine().length ? 'release your ' + Wn(mine().length) + ' (' + mine().sort().join(', ') + ') and ' : '';
+        html += '<div class="sp-ask"><p>Can’t make it? This will ' + held + 'let the host know.</p><div class="sp-acts">' +
+          '<button type="button" class="sp-btn" id="sp-no-yes"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : 'Yes, I can’t make it') + '</button>' +
+          '<button type="button" class="sp-no alt" id="sp-no-cancel">Never mind</button></div></div>';
+      } else {
+        html += '<div class="sp-acts"><button type="button" class="sp-btn" id="sp-save"' + (dirty() && !busy ? '' : ' disabled') + '>' + (busy ? 'Saving…' : saveLabel()) + '</button>';
+        if (g.rsvp !== 'no') html += '<button type="button" class="sp-no" id="sp-no">Can’t make it</button>';
+        html += '</div>';
+      }
     }
     let note = msg;
     if (!note) {
       if (!g) note = code ? 'This link isn’t on the guest list. Check the link from your invite.' : 'Seats are by invitation. Open the personal link from your invite to choose yours.';
       else if (ev.status === 'postponed') note = mine().length ? 'This night is postponed. Your ' + Wn(2) + ' (' + mine().sort().join(', ') + ') are held until the new date is set.' : 'This night is postponed. ' + Wc + ' changes are paused until the new date is set.';
       else if (!ev.open) note = mine().length ? Wc + ' requests are closed. Your ' + Wn(2) + ': ' + mine().sort().join(', ') + '.' : Wc + ' requests are closed.';
+      else if (g.rsvp === 'no' && !mine().length) note = root.dataset.declined || 'Got it, you can’t make it. The host has been told. Changed your mind? Pick a ' + W + ' and save.';
       else if (mine().length) note = 'You’re in ' + Wn(mine().length) + ' ' + mine().sort().join(', ') + '. Change them any time before the night.';
       else note = 'Pick up to ' + g.maxSeats + ' ' + Wn(g.maxSeats) + ', then save.';
     }
@@ -138,6 +155,28 @@
       else if (picked.size < state.guest.maxSeats) picked.add(id);
       else { render('Your invite covers ' + state.guest.maxSeats + ' ' + Wn(state.guest.maxSeats) + '. Tap one of yours to swap it.'); return; }
       render();
+      return;
+    }
+    if (e.target.id === 'sp-no') { asking = true; render(); return; }
+    if (e.target.id === 'sp-no-cancel') { asking = false; render(); return; }
+    if (e.target.id === 'sp-no-yes' && !busy) {
+      busy = true;
+      render();
+      try {
+        const res = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ event: EVENT, code: code, seats: [], rsvp: 'no', email: email.trim(), notify: notify })
+        });
+        const data = await res.json();
+        busy = false;
+        asking = false;
+        if (data.ok) { apply(data); render(); }
+        else { await load(); render(data.error); }
+      } catch (err) {
+        busy = false;
+        render('Couldn’t send. Check your connection and try again.');
+      }
       return;
     }
     if (e.target.id === 'sp-save' && !busy) {
