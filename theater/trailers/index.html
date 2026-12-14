@@ -56,6 +56,8 @@ details.more{grid-column:1/-1;color:#ffe9e4;border-top:1px solid rgba(255,255,25
 details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600}
 .morecols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding-bottom:6px}
 .hint{font-size:13px;color:#f1c9c3;margin:6px 0 0}
+.warn{grid-column:1/-1;margin:0;background:var(--bulb);color:#3a0a0f;border-radius:10px;padding:10px 14px;font-size:15px}
+.warn[hidden]{display:none}
 #go{margin-left:auto;min-height:54px;padding:0 32px;border:0;border-radius:999px;background:var(--bulb);color:#5a0c13;font:700 19px Oswald,sans-serif;cursor:pointer;box-shadow:0 0 0 4px rgba(255,243,214,.18),0 0 28px rgba(255,243,214,.35)}
 #go:hover{background:#fff}
 #go:disabled{opacity:.6;cursor:wait}
@@ -80,8 +82,10 @@ select{text-overflow:ellipsis}
    <div class="row2">
     <label class="tog" for="kids"><input id="kids" type="checkbox"> Kids present (cap at PG)</label>
     <label class="tog" for="intl"><input id="intl" type="checkbox"> Include foreign-language films</label>
+    <label class="tog" for="tdt"><input id="tdt" type="checkbox"> Only films on The Digital Theater</label>
     <button id="go" type="submit">Pick trailers</button>
    </div>
+   <p class="warn" id="tdtwarn" hidden>Heads up: The Digital Theater's list only goes back to 2016 and holds about 200 films, so a period-accurate reel limited to it will often come up short or empty. Any era or Coming soon works much better with this filter on.</p>
    <details class="more">
     <summary>Limit to my trailer library or skip titles</summary>
     <div class="morecols">
@@ -163,7 +167,7 @@ footer a{color:#cfe3d6}
   </div>
  </div>
 </section>
-<footer><div class="wrap"><span>This product uses the TMDB API but is not endorsed or certified by TMDB. Movie data and images from <a href="https://www.themoviedb.org/">The Movie Database (TMDB)</a>.</span><a href="/">&larr; Back to SOLID ST8 LOGIC</a></div></footer>
+<footer><div class="wrap"><span>This product uses the TMDB API but is not endorsed or certified by TMDB. Movie data and images from <a href="https://www.themoviedb.org/">The Movie Database (TMDB)</a>. Trailer downloads listed by <a href="https://thedigitaltheater.com/">The Digital Theater</a>, refreshed weekly.</span><a href="/">&larr; Back to SOLID ST8 LOGIC</a></div></footer>
 
 <script>
 {
@@ -215,11 +219,45 @@ function playlistUrl(reel){
  return ids.length?{url:'https://www.youtube.com/watch_videos?video_ids='+ids.join(','),missing:reel.length-ids.length}:null;
 }
 
-let st=null,busy=false;
+let st=null,busy=false,TDT=null;
+async function loadTDT(){
+ if(TDT&&!TDT.failed)return TDT;
+ try{const r=await fetch('tdt.json',{cache:'no-cache'});if(!r.ok)throw 0;const d=await r.json();TDT={films:d.films||[],updated:d.updated||'',byT:new Map()}}
+ catch{TDT={films:[],byT:new Map(),failed:true};return TDT}
+ for(const f of TDT.films){const k=norm(f.t);if(!TDT.byT.has(k))TDT.byT.set(k,[]);TDT.byT.get(k).push(f)}
+ return TDT;
+}
+function tdtMatch(m,us){
+ if(!TDT||TDT.failed)return null;
+ const list=TDT.byT.get(norm(m.title))||TDT.byT.get(norm(m.original_title));if(!list)return null;
+ const ys=[m.release_date,us?.date].map(d=>+String(d||'').slice(0,4)).filter(Boolean);
+ const hit=list.find(f=>f.y&&ys.some(y=>Math.abs(f.y-y)<=1))||(list.length===1&&!list[0].y?list[0]:null);
+ return hit&&/^https:\/\/thedigitaltheater\.com\//.test(hit.u)?hit:null;
+}
+const IDS='trailer-picker-tdt-ids';
+async function tdtPool(){
+ const {o,fi}=st,films=TDT.films;
+ const fy=+String(fi.date||st.f.release_date||today()).slice(0,4),ty=+today().slice(0,4);
+ const inRange=f=>!f.y||(o.era==='original'?f.y>=fy-1&&f.y<=fy+2:o.era==='coming'?f.y>=ty&&f.y<=ty+2:true);
+ let cache={};try{cache=JSON.parse(localStorage.getItem(IDS)||'{}')}catch{}
+ const pick=films.filter(inRange),out=[];
+ for(let i=0;i<pick.length;i+=8){
+  const part=await Promise.all(pick.slice(i,i+8).map(async f=>{
+   const k=f.t+'|'+(f.y||'');
+   if(cache[k])return cache[k];
+   try{const r=await api('/search/movie',{query:f.t,primary_release_year:f.y||'',include_adult:'false',language:'en-US'});const m=r.results?.[0];if(m){cache[k]={id:m.id,title:m.title,release_date:m.release_date,genre_ids:m.genre_ids,vote_count:m.vote_count,popularity:m.popularity};return cache[k]}}
+   catch(e){if(e.code===401||e.code===429)throw e}
+   return null;
+  }));
+  out.push(...part.filter(Boolean));
+ }
+ try{localStorage.setItem(IDS,JSON.stringify(cache))}catch{}
+ return out;
+}
 
-function opts(){return{movie:$('movie').value.trim(),era:$('era').value,count:+$('count').value,kids:$('kids').checked,intl:$('intl').checked,lib:lines($('lib').value),skip:lines($('skip').value)}}
-function save(){try{localStorage.setItem(STORE,JSON.stringify({movie:$('movie').value,era:$('era').value,count:$('count').value,kids:$('kids').checked,intl:$('intl').checked,lib:$('lib').value,skip:$('skip').value}))}catch{}}
-function load(){try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(!o)return null;$('movie').value=o.movie||'';$('era').value=o.era||'original';$('count').value=String(o.count||5);$('kids').checked=!!o.kids;$('intl').checked=!!o.intl;$('lib').value=o.lib||'';$('skip').value=o.skip||'';if(o.lib||o.skip)document.querySelector('details.more').open=true;return o}catch{return null}}
+function opts(){return{movie:$('movie').value.trim(),era:$('era').value,count:+$('count').value,kids:$('kids').checked,intl:$('intl').checked,tdt:$('tdt').checked,lib:lines($('lib').value),skip:lines($('skip').value)}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify({movie:$('movie').value,era:$('era').value,count:$('count').value,kids:$('kids').checked,intl:$('intl').checked,tdt:$('tdt').checked,lib:$('lib').value,skip:$('skip').value}))}catch{}}
+function load(){try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(!o)return null;$('movie').value=o.movie||'';$('era').value=o.era||'original';$('count').value=String(o.count||5);$('kids').checked=!!o.kids;$('intl').checked=!!o.intl;$('tdt').checked=!!o.tdt;$('lib').value=o.lib||'';$('skip').value=o.skip||'';if(o.lib||o.skip)document.querySelector('details.more').open=true;return o}catch{return null}}
 
 function status(html){$('screen').innerHTML=`<div class="dark"><div><p>${html}</p></div></div>`}
 function fail(e){
@@ -317,15 +355,17 @@ function eligible(m,us){
  return cap>=3;
 }
 async function verifyMore(){
- if(!st.queue.length&&!st.lib&&st.page<3){st.page++;addPrelim(await poolPage(st.page))}
+ if(!st.queue.length&&!st.lib&&!st.fixed&&st.page<3){st.page++;addPrelim(await poolPage(st.page))}
  const batch=st.queue.splice(0,8);
  if(!batch.length)return false;
  const ms=await Promise.all(batch.map(b=>details(b.id).catch(e=>{if(e.code===401||e.code===429)throw e;return null})));
  for(const m of ms){
   if(!m)continue;const us=usInfo(m);
   if(!eligible(m,us))continue;
+  const tdt=tdtMatch(m,us);
+  if(st.fixed&&!tdt)continue;
   const sc=score(m,us);
-  st.ready.push({m,us,...sc});
+  st.ready.push({m,us,tdt,...sc});
  }
  return true;
 }
@@ -364,10 +404,13 @@ async function run(forceId){
   const f=await details(ff.id);const fi=usInfo(f);
   if(!f.genres)f.genres=[];
   const cap=Math.min(rank(fi.cert),o.kids?1:9);
-  st={f,fi,o,cap,alts:ff.alts.filter(a=>a.id!==f.id),win:null,queue:[],seen:new Set(),ready:[],used:new Set(),gone:[],reel:[],page:1,lib:o.lib.length>0};
+  st={f,fi,o,cap,alts:ff.alts.filter(a=>a.id!==f.id),win:null,queue:[],seen:new Set(),ready:[],used:new Set(),gone:[],reel:[],page:1,lib:o.lib.length>0,fixed:false};
+  await loadTDT();
+  st.fixed=o.tdt&&!st.lib;
+  if(st.fixed&&TDT.failed){st.fixed=false;st.tdtFailed=true}
   st.win=windowFor(o,fi.date||f.release_date||today());
   status(`Building a reel for <strong>${esc(f.title)}</strong>…`);
-  addPrelim(st.lib?await libraryPool():await poolPage(1));
+  addPrelim(st.lib?await libraryPool():st.fixed?await tdtPool():await poolPage(1));
   await ensure(o.count+4);
   st.reel=pickReel(o.count);
   render();
@@ -412,8 +455,9 @@ function render(){
  $('screen').innerHTML=`<div class="hero"${bd}>${f.poster_path?`<img src="${IMG}w342${esc(f.poster_path)}" alt="${esc(f.title)} poster">`:''}<div><div class="kicker">Tonight's feature</div><h2>${esc(f.title)}</h2><div class="meta"><span>${esc([(fi.date||f.release_date||'').slice(0,4),fStudio,f.genres.slice(0,3).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</span><span class="rate">${esc(fi.cert||'NR')}</span></div>${st.alts.length?`<div class="alts">Not this one? ${st.alts.map(a=>`<button type="button" data-id="${a.id}">${esc(a.title)} (${esc((a.release_date||'').slice(0,4))})</button>`).join('')}</div>`:''}</div></div>
 
  <div class="body">
- ${n?`<ol class="reel">${reel.map((c,i)=>`<li><div class="pic">${img(c.m,'w185')}</div><div><span class="slot">${slot(i)}</span><h3>${esc(c.m.title)}</h3><div class="meta">${esc([yr(c),c.studio||(c.m.production_companies||[])[0]?.name,(c.m.genres||[]).slice(0,2).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</div><p class="why">${esc(c.why)}</p><div class="chips">${c.swapped?'<span class="new">Swapped in</span>':''}${c.rules.map(r=>`<span>${r}</span>`).join('')} <a href="${trailerUrl(c.m)}" target="_blank" rel="noopener">Watch trailer</a></div></div><div class="side"><span class="rate">${esc(c.us.cert||'Not yet rated')}</span><button type="button" class="swap" data-i="${i}" aria-label="Swap out ${esc(c.m.title)}">Swap</button></div></li>`).join('')}</ol>`:`<p class="note"><strong>No trailers fit.</strong> ${st.lib?'None of the titles in your library pass the rating cap.':'Try another era, include foreign-language films, or turn off Kids present.'}</p>`}
- ${n&&n<st.o.count?`<p class="note">Only ${n} film${n>1?'s':''} fit the rules for this feature.</p>`:''}
+ ${n?`<ol class="reel">${reel.map((c,i)=>`<li><div class="pic">${img(c.m,'w185')}</div><div><span class="slot">${slot(i)}</span><h3>${esc(c.m.title)}</h3><div class="meta">${esc([yr(c),c.studio||(c.m.production_companies||[])[0]?.name,(c.m.genres||[]).slice(0,2).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</div><p class="why">${esc(c.why)}</p><div class="chips">${c.swapped?'<span class="new">Swapped in</span>':''}${c.rules.map(r=>`<span>${r}</span>`).join('')} <a href="${trailerUrl(c.m)}" target="_blank" rel="noopener">Watch trailer</a>${c.tdt?` <a href="${esc(c.tdt.u)}" target="_blank" rel="noopener">Download at The Digital Theater</a>`:''}</div></div><div class="side"><span class="rate">${esc(c.us.cert||'Not yet rated')}</span><button type="button" class="swap" data-i="${i}" aria-label="Swap out ${esc(c.m.title)}">Swap</button></div></li>`).join('')}</ol>`:`<p class="note"><strong>No trailers fit.</strong> ${st.lib?'None of the titles in your library pass the rating cap.':st.fixed?'None of the films on The Digital Theater fit these rules. Try Any era or Coming soon, or turn off the Digital Theater filter.':'Try another era, include foreign-language films, or turn off Kids present.'}</p>`}
+ ${n&&n<st.o.count?`<p class="note">Only ${n} film${n>1?'s':''} ${st.fixed?'on The Digital Theater ':''}fit the rules for this feature.</p>`:''}
+ ${st.tdtFailed?'<p class="note">The Digital Theater list couldn\'t be loaded, so this reel uses all films.</p>':''}
  ${!fi.cert?'<p class="note">TMDb has no US rating for this feature, so it is treated as R.</p>':''}
  <div class="acts">${n&&pl?`<a class="play" id="play" href="${pl.url}" target="_blank" rel="noopener">Play reel on YouTube</a>`:''}${n?'<button type="button" id="copy">Copy list</button><button type="button" id="again">Try another set</button>':''}<span class="meta" id="msg" role="status">${pl&&pl.missing?`${pl.missing} trailer${pl.missing>1?'s aren\'t':' isn\'t'} on YouTube in TMDb, so the playlist skips ${pl.missing>1?'them':'it'}.`:''}</span></div>
  </div>`;
@@ -424,7 +468,9 @@ function render(){
 }
 
 $('f').addEventListener('submit',e=>{e.preventDefault();run()});
-const saved=load();
+const warn=()=>{$('tdtwarn').hidden=!($('tdt').checked&&$('era').value==='original')};
+$('tdt').addEventListener('change',warn);$('era').addEventListener('change',warn);
+const saved=load();warn();
 if(saved?.movie&&KEY)run();
 }
 </script>
