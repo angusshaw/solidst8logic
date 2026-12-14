@@ -59,7 +59,8 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
 #go{margin-left:auto;min-height:54px;padding:0 32px;border:0;border-radius:999px;background:var(--bulb);color:#5a0c13;font:700 19px Oswald,sans-serif;cursor:pointer;box-shadow:0 0 0 4px rgba(255,243,214,.18),0 0 28px rgba(255,243,214,.35)}
 #go:hover{background:#fff}
 #go:disabled{opacity:.6;cursor:wait}
-@media(max-width:760px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form>div:first-child{grid-column:1/-1}.morecols{grid-template-columns:minmax(0,1fr)}#go{width:100%;margin-left:0}.marquee{display:block}}
+select{text-overflow:ellipsis}
+@media(max-width:760px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form>div{grid-column:1/-1}.morecols{grid-template-columns:minmax(0,1fr)}#go{width:100%;margin-left:0}.marquee{display:block}}
 </style>
 <header class="hall">
  <div class="wrap">
@@ -70,7 +71,7 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
    <div><label for="movie">Feature (add the year if needed)</label><input id="movie" type="text" placeholder="e.g. Top Gun: Maverick (2022)" autocomplete="off" required></div>
    <div><label for="era">Trailers from</label>
     <select id="era">
-     <option value="original">Its original release (period accurate)</option>
+     <option value="original">Original release (period accurate)</option>
      <option value="any">Any era (best match)</option>
      <option value="coming">Coming soon (like a cinema today)</option>
     </select></div>
@@ -108,14 +109,6 @@ details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:cen
 .hero .rate{border-color:#fff;color:#fff}
 .alts{margin-top:12px;font-size:14px;color:#d9ccc8;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .alts button{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:4px 12px;min-height:34px;cursor:pointer;font-size:14px}
-.strip{display:flex;gap:10px;align-items:flex-end;overflow-x:auto;padding:18px clamp(16px,3.5vw,38px);background:#0d0a0b;scroll-snap-type:x proximity}
-.strip figure{margin:0;flex:none;width:76px;text-align:center;scroll-snap-align:start}
-.strip img,.strip .ph{width:76px;aspect-ratio:2/3;border-radius:5px;display:block;object-fit:cover;background:#2a2022}
-.strip figcaption{font:500 13px Oswald,sans-serif;color:#cdbfbb;margin-top:6px}
-.strip .arrow{flex:none;color:#6d5d5b;font:600 18px Oswald,sans-serif;align-self:center;padding-bottom:22px}
-.strip .feat img{box-shadow:0 0 0 3px var(--bulb);width:92px}
-.strip .feat{width:92px}
-.strip .feat figcaption{color:var(--bulb)}
 .body{padding:clamp(16px,3.5vw,38px)}
 .meta{color:var(--soft);font-size:15px}
 ol.reel{list-style:none;margin:0;padding:0}
@@ -417,7 +410,7 @@ function render(){
  const pl=playlistUrl(reel);
  const bd=f.backdrop_path?` style="--bd:url('${IMG}w1280${esc(f.backdrop_path)}')"`:'';
  $('screen').innerHTML=`<div class="hero"${bd}>${f.poster_path?`<img src="${IMG}w342${esc(f.poster_path)}" alt="${esc(f.title)} poster">`:''}<div><div class="kicker">Tonight's feature</div><h2>${esc(f.title)}</h2><div class="meta"><span>${esc([(fi.date||f.release_date||'').slice(0,4),fStudio,f.genres.slice(0,3).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</span><span class="rate">${esc(fi.cert||'NR')}</span></div>${st.alts.length?`<div class="alts">Not this one? ${st.alts.map(a=>`<button type="button" data-id="${a.id}">${esc(a.title)} (${esc((a.release_date||'').slice(0,4))})</button>`).join('')}</div>`:''}</div></div>
- ${n?`<div class="strip" aria-label="Reel order">${reel.map((c,i)=>`<figure>${img(c.m,'w154')}<figcaption>${slot(i)}</figcaption></figure><span class="arrow" aria-hidden="true">&rsaquo;</span>`).join('')}<figure class="feat">${img(f,'w185')}<figcaption>Feature</figcaption></figure></div>`:''}
+
  <div class="body">
  ${n?`<ol class="reel">${reel.map((c,i)=>`<li><div class="pic">${img(c.m,'w185')}</div><div><span class="slot">${slot(i)}</span><h3>${esc(c.m.title)}</h3><div class="meta">${esc([yr(c),c.studio||(c.m.production_companies||[])[0]?.name,(c.m.genres||[]).slice(0,2).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</div><p class="why">${esc(c.why)}</p><div class="chips">${c.swapped?'<span class="new">Swapped in</span>':''}${c.rules.map(r=>`<span>${r}</span>`).join('')} <a href="${trailerUrl(c.m)}" target="_blank" rel="noopener">Watch trailer</a></div></div><div class="side"><span class="rate">${esc(c.us.cert||'Not yet rated')}</span><button type="button" class="swap" data-i="${i}" aria-label="Swap out ${esc(c.m.title)}">Swap</button></div></li>`).join('')}</ol>`:`<p class="note"><strong>No trailers fit.</strong> ${st.lib?'None of the titles in your library pass the rating cap.':'Try another era, include foreign-language films, or turn off Kids present.'}</p>`}
  ${n&&n<st.o.count?`<p class="note">Only ${n} film${n>1?'s':''} fit the rules for this feature.</p>`:''}
