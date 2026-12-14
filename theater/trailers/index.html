@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trailer picker</title>
+<meta name="claude:search" content="A home theater tool that suggests three to six movie trailers to play before a chosen feature, using movie data from TMDb. You type the movie, pick an era and whether kids are watching, and it builds an ordered trailer reel by US rating, studio, genre and release timing, with posters, trailer links and a YouTube playlist. Styled like a cinema with velvet curtains, marquee lights and a dark screen.">
+<meta name="theme-color" content="#0a0e0c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- ===== SETTINGS: your TMDb API key (v3 "API Key") goes here ===== -->
+<script>window.TMDB_KEY = "5ec8c64ccb87f9a07f62b887c8a2b8a3";</script>
+<!-- ================================================================== -->
+
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3eee7,#120d0e);--ink:light-dark(#1c1416,#f3ece6);--velvet:#7c121b;--fold:#4f0a10;--shine:#a8202c;--night:#0d0a0b;--screen:light-dark(#fffdf9,#1b1617);--line:light-dark(#e1d8ce,#352a2c);--soft:light-dark(#6a5d5f,#b9aaa8);--beam:light-dark(#0a6f9e,#7fd3ff);--chip:light-dark(#f1e9df,#2a2022);--bulb:#fff3d6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--night);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+a{color:var(--beam)}
+:focus-visible{outline:3px solid var(--beam);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#0a0e0c;color:#cfe3d6;font:500 14px Oswald,sans-serif}
+.top .wrap{display:flex;gap:14px;align-items:center;min-height:44px}
+.top a{color:#cfe3d6;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.top a:hover{color:#fff}
+.top span{opacity:.5}
+</style>
+<nav class="top" aria-label="Site"><div class="wrap"><a href="/">&larr; SOLID ST8 LOGIC</a><span>/</span><span style="opacity:.85">Trailer picker</span></div></nav>
+
+<style>
+.hall{position:relative;color:#fff6f1;padding-block:clamp(28px,4vw,52px) clamp(30px,4vw,48px);background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 30%,transparent 70%,rgba(0,0,0,.45)),repeating-linear-gradient(90deg,var(--fold) 0,var(--velvet) 14px,var(--shine) 24px,var(--velvet) 36px,var(--fold) 52px)}
+.marquee{display:inline-block;background:var(--night);border-radius:14px;padding:14px 26px 16px;box-shadow:0 0 0 3px #2a0a0e,0 18px 40px -12px #000}
+.bulbs{height:10px;background:radial-gradient(circle,var(--bulb) 0 3px,rgba(255,243,214,.25) 4px,transparent 6px) 0 50%/20px 10px repeat-x}
+.hall h1{font-size:clamp(38px,6vw,60px);font-weight:700;color:#fff;margin:10px 0 8px}
+.hall p.lede{margin:18px 0 22px;max-width:62ch;color:#ffe2dc;font-size:17px}
+.panel{background:rgba(13,10,11,.55);border-radius:18px;padding:clamp(16px,2.4vw,24px);backdrop-filter:blur(2px)}
+form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.35fr) minmax(0,.75fr);gap:14px;align-items:end}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:6px;color:#ffe9e4}
+input[type=text],select,textarea{width:100%;min-height:50px;border:0;border-radius:10px;padding:10px 14px;background:#fffaf6;color:#1c1416}
+textarea{min-height:96px;resize:vertical}
+.row2{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;color:#ffe9e4;font-weight:500;margin:0}
+.tog input{width:22px;height:22px;accent-color:#7fd3ff}
+details.more{grid-column:1/-1;color:#ffe9e4;border-top:1px solid rgba(255,255,255,.12)}
+details.more summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600}
+.morecols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding-bottom:6px}
+.hint{font-size:13px;color:#f1c9c3;margin:6px 0 0}
+#go{margin-left:auto;min-height:54px;padding:0 32px;border:0;border-radius:999px;background:var(--bulb);color:#5a0c13;font:700 19px Oswald,sans-serif;cursor:pointer;box-shadow:0 0 0 4px rgba(255,243,214,.18),0 0 28px rgba(255,243,214,.35)}
+#go:hover{background:#fff}
+#go:disabled{opacity:.6;cursor:wait}
+@media(max-width:760px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form>div:first-child{grid-column:1/-1}.morecols{grid-template-columns:minmax(0,1fr)}#go{width:100%;margin-left:0}.marquee{display:block}}
+</style>
+<header class="hall">
+ <div class="wrap">
+  <div class="marquee"><div class="bulbs"></div><h1>Trailer picker</h1><div class="bulbs"></div></div>
+  <p class="lede">Name tonight's feature and get a trailer reel built the way a cinema does it: rated no higher than the movie, led by the same studio, matched to its audience, and ordered to build to the feature. US ratings and US theatrical releases.</p>
+  <div class="panel">
+  <form id="f">
+   <div><label for="movie">Feature (add the year if needed)</label><input id="movie" type="text" placeholder="e.g. Top Gun: Maverick (2022)" autocomplete="off" required></div>
+   <div><label for="era">Trailers from</label>
+    <select id="era">
+     <option value="original">Its original release (period accurate)</option>
+     <option value="any">Any era (best match)</option>
+     <option value="coming">Coming soon (like a cinema today)</option>
+    </select></div>
+   <div><label for="count">Trailers</label>
+    <select id="count"><option>3</option><option>4</option><option selected>5</option><option>6</option></select></div>
+   <div class="row2">
+    <label class="tog" for="kids"><input id="kids" type="checkbox"> Kids present (cap at PG)</label>
+    <label class="tog" for="intl"><input id="intl" type="checkbox"> Include foreign-language films</label>
+    <button id="go" type="submit">Pick trailers</button>
+   </div>
+   <details class="more">
+    <summary>Limit to my trailer library or skip titles</summary>
+    <div class="morecols">
+     <div><label for="lib">Trailers I already have (one per line)</label><textarea id="lib" placeholder="Leave empty to pick from all films"></textarea><p class="hint">If filled in, picks come only from this list. Add a year to any title that's ambiguous.</p></div>
+     <div><label for="skip">Don't suggest (one per line)</label><textarea id="skip" placeholder="Titles you've shown recently"></textarea></div>
+    </div>
+   </details>
+  </form>
+  </div>
+ </div>
+</header>
+
+<style>
+.stage{background:var(--night);padding-block:clamp(26px,4vw,48px)}
+.screen{background:var(--screen);border-radius:10px;overflow:hidden;box-shadow:0 0 0 8px #000,0 40px 90px -30px rgba(127,211,255,.4)}
+.dark{min-height:340px;display:grid;place-items:center;text-align:center;padding:40px 20px;color:#e9dfdb;background:radial-gradient(ellipse 70% 90% at 50% -10%,rgba(127,211,255,.28),transparent 65%),#141011}
+.dark h2{font-size:clamp(26px,3.6vw,36px);color:#fff;margin-bottom:8px}
+.dark p{margin:0;max-width:52ch}
+.dark strong{color:#fff}
+.hero{position:relative;color:#fff;background:linear-gradient(90deg,rgba(13,10,11,.94) 0,rgba(13,10,11,.8) 45%,rgba(13,10,11,.45)),var(--bd,none) center 25%/cover,#1a1213;padding:clamp(20px,3.5vw,38px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,3vw,28px);align-items:end}
+.hero>img{width:clamp(96px,14vw,150px);border-radius:8px;box-shadow:0 14px 30px -8px #000;display:block}
+.hero .kicker{font:600 15px Oswald,sans-serif;color:var(--bulb);margin-bottom:6px}
+.hero h2{font-size:clamp(32px,5vw,54px);font-weight:700}
+.hero .meta{color:#e6d9d5;margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.hero .rate{border-color:#fff;color:#fff}
+.alts{margin-top:12px;font-size:14px;color:#d9ccc8;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.alts button{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:4px 12px;min-height:34px;cursor:pointer;font-size:14px}
+.strip{display:flex;gap:10px;align-items:flex-end;overflow-x:auto;padding:18px clamp(16px,3.5vw,38px);background:#0d0a0b;scroll-snap-type:x proximity}
+.strip figure{margin:0;flex:none;width:76px;text-align:center;scroll-snap-align:start}
+.strip img,.strip .ph{width:76px;aspect-ratio:2/3;border-radius:5px;display:block;object-fit:cover;background:#2a2022}
+.strip figcaption{font:500 13px Oswald,sans-serif;color:#cdbfbb;margin-top:6px}
+.strip .arrow{flex:none;color:#6d5d5b;font:600 18px Oswald,sans-serif;align-self:center;padding-bottom:22px}
+.strip .feat img{box-shadow:0 0 0 3px var(--bulb);width:92px}
+.strip .feat{width:92px}
+.strip .feat figcaption{color:var(--bulb)}
+.body{padding:clamp(16px,3.5vw,38px)}
+.meta{color:var(--soft);font-size:15px}
+ol.reel{list-style:none;margin:0;padding:0}
+.reel li{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:6px 20px;padding:18px 0;border-bottom:1px solid var(--line);align-items:start}
+.reel li:first-child{padding-top:4px}
+.reel .pic img,.reel .pic .ph{width:92px;aspect-ratio:2/3;border-radius:6px;display:block;background:var(--chip);object-fit:cover}
+.slot{display:inline-block;font:600 13px Oswald,sans-serif;color:#fff;background:var(--velvet);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.reel li:last-child .slot{background:#0a6f9e}
+.reel h3{font-size:24px}
+.reel .why{margin:6px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips span{font-size:13px;background:var(--chip);border-radius:999px;padding:3px 10px}
+.chips .new{background:var(--beam);color:var(--screen)}
+.chips a{font-size:14px;font-weight:600}
+.rate{font:600 14px Oswald,sans-serif;border:2px solid currentColor;border-radius:4px;padding:1px 7px;white-space:nowrap}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.swap,.acts button{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font-weight:600;font-size:14px}
+.swap:hover,.acts button:hover{border-color:var(--beam)}
+.swap:disabled{opacity:.6;cursor:wait}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.play{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;border-radius:999px;background:var(--velvet);color:#fff6f1;font:600 18px Oswald,sans-serif;text-decoration:none}
+.play:hover{background:#9a1a25}
+.note{margin:14px 0 0;color:var(--soft);font-size:15px}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.hero>img{width:96px}.reel li{grid-template-columns:72px minmax(0,1fr)}.reel .pic img,.reel .pic .ph{width:72px}.reel .side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.play{width:100%;justify-content:center}}
+</style>
+<main class="stage">
+ <div class="wrap">
+  <div class="screen" id="screen" aria-live="polite"><div class="dark"><div><h2>The screen is dark</h2><p>Enter tonight's feature above to build its trailer reel.</p></div></div></div>
+ </div>
+</main>
+
+<style>
+.rules{background:var(--bg);padding-block:clamp(30px,4vw,56px)}
+.rules h2{font-size:clamp(28px,3.5vw,38px);margin-bottom:20px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:20px}
+.steps div{border-top:4px solid var(--velvet);padding-top:10px}
+.steps h3{font-size:20px;margin-bottom:4px}
+.steps p{margin:0;color:var(--soft);font-size:15px}
+footer{background:#0a0e0c;color:#a9bcb0;font-size:13px}
+footer .wrap{padding-block:22px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+footer a{color:#cfe3d6}
+</style>
+<section class="rules">
+ <div class="wrap">
+  <h2>How the reel is chosen</h2>
+  <div class="steps">
+   <div><h3>Rating ceiling</h3><p>No trailer is rated higher than the feature, using US ratings. Unrated films count as R. Kids present caps everything at PG. Unrated coming-soon films pass a PG cap only if they're family or animated, and horror never passes.</p></div>
+   <div><h3>US theatrical only</h3><p>Only films with a full US theatrical release count, never limited runs, festival screenings or re-releases. English-language films only, unless you include foreign-language films.</p></div>
+   <div><h3>Release timing</h3><p>Period accurate uses films whose first US release came up to 9 months after the feature. Coming soon uses the next 12 months from today.</p></div>
+   <div><h3>Studio and audience</h3><p>Films that share a production company with the feature score highest, and up to two make the reel. Shared genres add points; horror ahead of a non-horror feature loses them.</p></div>
+   <div><h3>Build to the feature</h3><p>Picks are spread across genres and franchises, then ordered from the lowest score to the highest, so the best match plays last.</p></div>
+  </div>
+ </div>
+</section>
+<footer><div class="wrap"><span>This product uses the TMDB API but is not endorsed or certified by TMDB. Movie data and images from <a href="https://www.themoviedb.org/">The Movie Database (TMDB)</a>.</span><a href="/">&larr; Back to SOLID ST8 LOGIC</a></div></footer>
+
+<script>
+{
+const KEY=window.TMDB_KEY||'';
+const API='https://api.themoviedb.org/3',IMG='https://image.tmdb.org/t/p/';
+const STORE='trailer-picker-tmdb-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const lines=s=>s.split('\n').map(x=>x.trim()).filter(Boolean);
+const CERTS=['G','PG','PG-13','R','NC-17'];
+const rank=c=>{const i=CERTS.indexOf(String(c||'').toUpperCase().trim());return i<0?3:i};
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>fmt(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return fmt(d)};
+const days=(a,b)=>Math.round((Date.parse(b+'T00:00:00')-Date.parse(a+'T00:00:00'))/864e5);
+const monthYr=s=>new Date(s+'T00:00:00').toLocaleDateString('en-US',{month:'short',year:'numeric'});
+const HORROR=27,FAMILY=10751,ANIM=16,SKIPG=[99,10770];
+const parseTitle=s=>{const m=s.match(/^(.*?)[\s(]*((?:19|20)\d\d)\)?\s*$/);return m&&m[1].trim()?{q:m[1].trim(),y:m[2]}:{q:s.trim(),y:''}};
+
+async function api(path,params={}){
+ const u=new URL(API+path);u.searchParams.set('api_key',KEY);
+ for(const [k,v] of Object.entries(params))if(v!==undefined&&v!=='')u.searchParams.set(k,v);
+ let r;try{r=await fetch(u)}catch{const e=new Error('net');e.code='net';throw e}
+ if(!r.ok){const e=new Error('http');e.code=r.status;throw e}
+ return r.json();
+}
+const dcache=new Map();
+const details=id=>{if(!dcache.has(id))dcache.set(id,api('/movie/'+id,{append_to_response:'release_dates,videos',language:'en-US'}).catch(e=>{dcache.delete(id);throw e}));return dcache.get(id)};
+
+function usInfo(m){
+ const rel=((m.release_dates?.results||[]).find(r=>r.iso_3166_1==='US')?.release_dates)||[];
+ const by=t=>rel.filter(r=>r.type===t).sort((a,b)=>a.release_date.localeCompare(b.release_date));
+ const th=[...by(3),...by(2)][0]||[...rel].sort((a,b)=>a.release_date.localeCompare(b.release_date))[0];
+ const cert=([3,2,1,4,5,6].flatMap(by).find(r=>r.certification&&r.certification!=='NR')?.certification)||'';
+ return {date:(th?.release_date||m.release_date||'').slice(0,10),cert,wide:by(3).length>0};
+}
+function trailerKey(m){
+ const v=(m.videos?.results||[]).filter(x=>x.site==='YouTube'&&x.type==='Trailer'&&/^[\w-]{11}$/.test(x.key||''));
+ const best=v.find(x=>x.official&&x.iso_639_1==='en')||v.find(x=>x.iso_639_1==='en')||v[0];
+ return best?best.key:'';
+}
+function trailerUrl(m){
+ const k=trailerKey(m);
+ return k?'https://www.youtube.com/watch?v='+k:'https://www.youtube.com/results?search_query='+encodeURIComponent(m.title+' '+(m.release_date||'').slice(0,4)+' official trailer');
+}
+function playlistUrl(reel){
+ const ids=reel.map(c=>trailerKey(c.m)).filter(Boolean);
+ return ids.length?{url:'https://www.youtube.com/watch_videos?video_ids='+ids.join(','),missing:reel.length-ids.length}:null;
+}
+
+let st=null,busy=false;
+
+function opts(){return{movie:$('movie').value.trim(),era:$('era').value,count:+$('count').value,kids:$('kids').checked,intl:$('intl').checked,lib:lines($('lib').value),skip:lines($('skip').value)}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify({movie:$('movie').value,era:$('era').value,count:$('count').value,kids:$('kids').checked,intl:$('intl').checked,lib:$('lib').value,skip:$('skip').value}))}catch{}}
+function load(){try{const o=JSON.parse(localStorage.getItem(STORE)||'null');if(!o)return null;$('movie').value=o.movie||'';$('era').value=o.era||'original';$('count').value=String(o.count||5);$('kids').checked=!!o.kids;$('intl').checked=!!o.intl;$('lib').value=o.lib||'';$('skip').value=o.skip||'';if(o.lib||o.skip)document.querySelector('details.more').open=true;return o}catch{return null}}
+
+function status(html){$('screen').innerHTML=`<div class="dark"><div><p>${html}</p></div></div>`}
+function fail(e){
+ if(!KEY)return status('<strong>No API key.</strong> Add your TMDb key to the settings block at the top of this file.');
+ if(e?.code===401)return status('<strong>TMDb rejected the API key.</strong> Check TMDB_KEY in the settings block at the top of this file.');
+ if(e?.code===429)return status('<strong>TMDb is rate limiting requests.</strong> Wait a few seconds and try again.');
+ if(e?.code==='net')return status("<strong>Couldn't reach TMDb.</strong> Check your connection, or whether a browser extension is blocking api.themoviedb.org.");
+ if(e?.code==='nofeature')return status(`<strong>No match for "${esc(e.q)}".</strong> Check the spelling or add the year.`);
+ status('<strong>Something went wrong.</strong> Try again.');console.error(e);
+}
+
+/* ---------- feature ---------- */
+async function findFeature(q){
+ const {q:title,y}=parseTitle(q);
+ const r=await api('/search/movie',{query:title,primary_release_year:y,include_adult:'false',region:'US',language:'en-US'});
+ const res=(r.results||[]).filter(m=>m.release_date);
+ if(!res.length){const e=new Error('nf');e.code='nofeature';e.q=q;throw e}
+ return {id:res[0].id,alts:res.slice(1,5)};
+}
+
+/* ---------- candidates ---------- */
+function windowFor(o,fdate){
+ if(o.era==='original')return{gte:addDays(fdate,1),lte:addDays(fdate,270),sort:'vote_count.desc'};
+ if(o.era==='coming')return{gte:addDays(today(),1),lte:addDays(today(),365),sort:'popularity.desc'};
+ return{gte:'',lte:'',sort:'vote_count.desc',votes:300};
+}
+async function poolPage(page){
+ const {f,o,win,cap}=st;
+ const base={region:'US',include_adult:'false',include_video:'false',language:'en-US',with_release_type:'3',with_original_language:o.intl?'':'en',sort_by:win.sort,page,'release_date.gte':win.gte,'release_date.lte':win.lte,'vote_count.gte':win.votes};
+ if(o.era!=='coming'){base.certification_country='US';base['certification.lte']=CERTS[cap]}
+ const comp=(f.production_companies||[]).slice(0,4).map(c=>c.id).join('|');
+ const gen=(f.genres||[]).map(g=>g.id).join('|');
+ const reqs=[api('/discover/movie',base)];
+ if(comp)reqs.push(api('/discover/movie',{...base,with_companies:comp}));
+ if(gen)reqs.push(api('/discover/movie',{...base,with_genres:gen}));
+ const out=await Promise.all(reqs);
+ return out.flatMap(r=>r.results||[]);
+}
+async function libraryPool(){
+ const found=await Promise.all(st.o.lib.map(async t=>{const {q,y}=parseTitle(t);try{const r=await api('/search/movie',{query:q,primary_release_year:y,include_adult:'false',language:'en-US'});return r.results?.[0]}catch(e){if(e.code===401)throw e;return null}}));
+ return found.filter(Boolean);
+}
+function prelim(m){
+ const fg=new Set(st.f.genres.map(g=>g.id)),ids=m.genre_ids||(m.genres||[]).map(g=>g.id);
+ const ov=fg.size?ids.filter(i=>fg.has(i)).length/fg.size:0;
+ return 30*ov+Math.min(20,5*Math.log10(1+(m.vote_count||0)))+Math.min(10,(m.popularity||0)/20)-(ids.includes(HORROR)&&!fg.has(HORROR)?40:0);
+}
+function addPrelim(list){
+ const skip=new Set(st.o.skip.map(s=>norm(parseTitle(s).q)));
+ for(const m of list){
+  if(!m||st.seen.has(m.id)||m.id===st.f.id)continue;
+  st.seen.add(m.id);
+  const ids=m.genre_ids||[];
+  if(ids.some(i=>SKIPG.includes(i))||skip.has(norm(m.title)))continue;
+  st.queue.push({id:m.id,p:prelim(m)});
+ }
+ st.queue.sort((a,b)=>b.p-a.p);
+}
+function score(m,us){
+ const {f,fi,o}=st;
+ const fg=new Map(f.genres.map(g=>[g.id,g.name])),ids=(m.genres||[]).map(g=>g.id);
+ const shared=ids.filter(i=>fg.has(i)).map(i=>fg.get(i));
+ const fc=new Map((f.production_companies||[]).map(c=>[c.id,c.name]));
+ const studio=(m.production_companies||[]).map(c=>fc.get(c.id)).find(Boolean)||'';
+ const coll=m.belongs_to_collection?.id||0,sameColl=coll&&coll===f.belongs_to_collection?.id;
+ let s=0;const why=[],rules=['Rating'];
+ if(studio){s+=40;why.push(`From ${studio}, like the feature`);rules.push('Studio')}
+ if(shared.length){s+=30*shared.length/Math.max(1,fg.size);why.push(`Shares ${shared.slice(0,3).join(', ').toLowerCase()}`);rules.push('Audience')}
+ if(sameColl){s+=10;why.push('Next in the same franchise')}
+ s+=Math.min(20,5*Math.log10(1+(m.vote_count||0)))+Math.min(10,(m.popularity||0)/20);
+ if(ids.includes(HORROR)&&!fg.has(HORROR))s-=40;
+ const kidsFilm=x=>x.includes(FAMILY)||x.includes(ANIM),featKids=kidsFilm([...fg.keys()]);
+ if(kidsFilm(ids)!==featKids)s-=12;
+ if(us.cert&&us.cert===fi.cert)s+=5;
+ if(o.era==='original'&&us.date&&fi.date){const d=days(fi.date,us.date);if(d>0&&d<=270){s+=10*(1-d/270);why.push(d<14?`Opened ${d} days later`:`Opened ${Math.round(d/7)} weeks later`);rules.push('Era')}}
+ if(o.era==='coming'&&us.date){why.push(`Opens ${monthYr(us.date)}`);rules.push('Era')}
+ if(o.era==='any'&&us.date)why.push(`Released ${us.date.slice(0,4)}`);
+ if(!why.length)why.push('A popular film in range');
+ return {s,why:why.join('. ')+'.',rules,studio,coll,genre:ids[0]||0};
+}
+function eligible(m,us){
+ const {cap,f,fi,o,win}=st;const ids=(m.genres||[]).map(g=>g.id);
+ if(ids.some(i=>SKIPG.includes(i)))return false;
+ if(!st.lib&&!us.wide)return false;
+ if(!st.lib&&!o.intl&&m.original_language&&m.original_language!=='en')return false;
+ if(!st.lib&&win.gte){
+  const first=us.date||m.release_date||'';
+  if(!first||first<win.gte||first>win.lte)return false;
+  if(m.release_date&&m.release_date<addDays(win.gte,-365))return false;
+ }
+ const coll=m.belongs_to_collection?.id;
+ if(coll&&coll===f.belongs_to_collection?.id&&(us.date||'9')<=(fi.date||''))return false;
+ if(us.cert)return rank(us.cert)<=cap;
+ if(o.era==='coming'){if(ids.includes(HORROR))return false;return cap>=2||ids.includes(FAMILY)||ids.includes(ANIM)}
+ return cap>=3;
+}
+async function verifyMore(){
+ if(!st.queue.length&&!st.lib&&st.page<3){st.page++;addPrelim(await poolPage(st.page))}
+ const batch=st.queue.splice(0,8);
+ if(!batch.length)return false;
+ const ms=await Promise.all(batch.map(b=>details(b.id).catch(e=>{if(e.code===401||e.code===429)throw e;return null})));
+ for(const m of ms){
+  if(!m)continue;const us=usInfo(m);
+  if(!eligible(m,us))continue;
+  const sc=score(m,us);
+  st.ready.push({m,us,...sc});
+ }
+ return true;
+}
+async function ensure(n){
+ let guard=0;
+ while(st.ready.filter(c=>!st.used.has(c.m.id)).length<n&&guard++<8){if(!(await verifyMore()))break}
+}
+function adjusted(c,others){
+ let a=c.s;
+ if(c.studio&&others.filter(x=>x.studio).length>=2)a-=35;
+ if(c.coll&&others.some(x=>x.coll===c.coll))a-=200;
+ a-=12*others.filter(x=>x.genre===c.genre).length;
+ return a;
+}
+function bestFor(others){
+ let best=null,bv=-1e9;
+ for(const c of st.ready){if(st.used.has(c.m.id)||others.includes(c))continue;const v=adjusted(c,others);if(v>bv){bv=v;best=c}}
+ return best;
+}
+function pickReel(n){
+ const reel=[];
+ for(let i=0;i<n;i++){const c=bestFor(reel);if(!c)break;reel.push(c)}
+ return reel.sort((a,b)=>a.s-b.s);
+}
+
+/* ---------- run ---------- */
+async function run(forceId){
+ if(busy)return;
+ const o=opts();
+ if(!o.movie&&!forceId){$('movie').focus();return}
+ if(!KEY)return fail();
+ save();busy=true;$('go').disabled=true;
+ status(`Finding <strong>${esc(o.movie)}</strong>…`);
+ try{
+  const ff=forceId?{id:forceId,alts:st?.alts||[]}:await findFeature(o.movie);
+  const f=await details(ff.id);const fi=usInfo(f);
+  if(!f.genres)f.genres=[];
+  const cap=Math.min(rank(fi.cert),o.kids?1:9);
+  st={f,fi,o,cap,alts:ff.alts.filter(a=>a.id!==f.id),win:null,queue:[],seen:new Set(),ready:[],used:new Set(),gone:[],reel:[],page:1,lib:o.lib.length>0};
+  st.win=windowFor(o,fi.date||f.release_date||today());
+  status(`Building a reel for <strong>${esc(f.title)}</strong>…`);
+  addPrelim(st.lib?await libraryPool():await poolPage(1));
+  await ensure(o.count+4);
+  st.reel=pickReel(o.count);
+  render();
+ }catch(e){fail(e)}
+ finally{busy=false;$('go').disabled=false}
+}
+async function swap(i,btn){
+ if(busy)return;busy=true;btn.disabled=true;btn.textContent='Swapping…';
+ try{
+  const out=st.reel[i];st.used.add(out.m.id);st.gone.push(out.m.title);
+  await ensure(1);
+  const others=st.reel.filter((_,j)=>j!==i);
+  const c=bestFor(others);
+  if(!c){st.used.delete(out.m.id);st.gone.pop();busy=false;render();msg(st.lib?'No other titles in your library fit.':'No more films fit these rules.');return}
+  st.reel[i]={...c,swapped:true};
+ }catch(e){busy=false;return fail(e)}
+ busy=false;render();
+}
+async function another(){
+ if(busy)return;busy=true;
+ try{
+  for(const c of st.reel)st.used.add(c.m.id);
+  await ensure(st.o.count);
+  const r=pickReel(st.o.count);
+  if(!r.length){for(const c of st.reel)st.used.delete(c.m.id);busy=false;render();msg('No more films fit these rules.');return}
+  st.reel=r;
+ }catch(e){busy=false;return fail(e)}
+ busy=false;render();
+}
+
+/* ---------- render ---------- */
+function msg(t){const m=$('msg');if(m)m.textContent=t}
+function render(){
+ const {f,fi,reel}=st,n=reel.length;
+ const ord=['Opener','Second','Third','Fourth','Fifth','Sixth'];
+ const slot=i=>i===n-1&&n>1?'Closer':ord[i];
+ const img=(m,w,cls)=>m.poster_path?`<img src="${IMG}${w}${esc(m.poster_path)}" alt="" loading="lazy">`:`<span class="ph"></span>`;
+ const yr=c=>(c.us.date||c.m.release_date||'').slice(0,4);
+ const fStudio=(f.production_companies||[])[0]?.name;
+ const pl=playlistUrl(reel);
+ const bd=f.backdrop_path?` style="--bd:url('${IMG}w1280${esc(f.backdrop_path)}')"`:'';
+ $('screen').innerHTML=`<div class="hero"${bd}>${f.poster_path?`<img src="${IMG}w342${esc(f.poster_path)}" alt="${esc(f.title)} poster">`:''}<div><div class="kicker">Tonight's feature</div><h2>${esc(f.title)}</h2><div class="meta"><span>${esc([(fi.date||f.release_date||'').slice(0,4),fStudio,f.genres.slice(0,3).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</span><span class="rate">${esc(fi.cert||'NR')}</span></div>${st.alts.length?`<div class="alts">Not this one? ${st.alts.map(a=>`<button type="button" data-id="${a.id}">${esc(a.title)} (${esc((a.release_date||'').slice(0,4))})</button>`).join('')}</div>`:''}</div></div>
+ ${n?`<div class="strip" aria-label="Reel order">${reel.map((c,i)=>`<figure>${img(c.m,'w154')}<figcaption>${slot(i)}</figcaption></figure><span class="arrow" aria-hidden="true">&rsaquo;</span>`).join('')}<figure class="feat">${img(f,'w185')}<figcaption>Feature</figcaption></figure></div>`:''}
+ <div class="body">
+ ${n?`<ol class="reel">${reel.map((c,i)=>`<li><div class="pic">${img(c.m,'w185')}</div><div><span class="slot">${slot(i)}</span><h3>${esc(c.m.title)}</h3><div class="meta">${esc([yr(c),c.studio||(c.m.production_companies||[])[0]?.name,(c.m.genres||[]).slice(0,2).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</div><p class="why">${esc(c.why)}</p><div class="chips">${c.swapped?'<span class="new">Swapped in</span>':''}${c.rules.map(r=>`<span>${r}</span>`).join('')} <a href="${trailerUrl(c.m)}" target="_blank" rel="noopener">Watch trailer</a></div></div><div class="side"><span class="rate">${esc(c.us.cert||'Not yet rated')}</span><button type="button" class="swap" data-i="${i}" aria-label="Swap out ${esc(c.m.title)}">Swap</button></div></li>`).join('')}</ol>`:`<p class="note"><strong>No trailers fit.</strong> ${st.lib?'None of the titles in your library pass the rating cap.':'Try another era, include foreign-language films, or turn off Kids present.'}</p>`}
+ ${n&&n<st.o.count?`<p class="note">Only ${n} film${n>1?'s':''} fit the rules for this feature.</p>`:''}
+ ${!fi.cert?'<p class="note">TMDb has no US rating for this feature, so it is treated as R.</p>':''}
+ <div class="acts">${n&&pl?`<a class="play" id="play" href="${pl.url}" target="_blank" rel="noopener">Play reel on YouTube</a>`:''}${n?'<button type="button" id="copy">Copy list</button><button type="button" id="again">Try another set</button>':''}<span class="meta" id="msg" role="status">${pl&&pl.missing?`${pl.missing} trailer${pl.missing>1?'s aren\'t':' isn\'t'} on YouTube in TMDb, so the playlist skips ${pl.missing>1?'them':'it'}.`:''}</span></div>
+ </div>`;
+ const cp=$('copy');if(cp)cp.onclick=async()=>{const t=[...reel.map(c=>`${c.m.title} (${yr(c)}) ${c.us.cert||'NR'}`),`Feature: ${f.title}`].join('\n');try{await navigator.clipboard.writeText(t);msg('Copied')}catch{msg('Copy blocked by the browser')}};
+ const ag=$('again');if(ag)ag.onclick=another;
+ document.querySelectorAll('.swap').forEach(b=>b.onclick=()=>swap(+b.dataset.i,b));
+ document.querySelectorAll('.alts button').forEach(b=>b.onclick=()=>{$('movie').value=b.textContent;run(+b.dataset.id)});
+}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();run()});
+const saved=load();
+if(saved?.movie&&KEY)run();
+}
+</script>
+</body>
+</html>
