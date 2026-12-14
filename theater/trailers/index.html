@@ -161,7 +161,7 @@ footer a{color:#cfe3d6}
   <div class="steps">
    <div><h3>Rating ceiling</h3><p>No trailer is rated higher than the feature, using US ratings. Unrated films count as R. Kids present caps everything at PG. Unrated coming-soon films pass a PG cap only if they're family or animated, and horror never passes.</p></div>
    <div><h3>US theatrical only</h3><p>Only films with a full US theatrical release count, never limited runs, festival screenings or re-releases. English-language films only, unless you include foreign-language films.</p></div>
-   <div><h3>Release timing</h3><p>Period accurate uses films whose first US release came up to 9 months after the feature. Coming soon uses the next 12 months from today.</p></div>
+   <div><h3>Release timing</h3><p>Period accurate uses films whose first US release came up to 9 months after the feature. Coming soon uses the next 12 months from today, plus the last 9 months when limited to The Digital Theater.</p></div>
    <div><h3>Studio and audience</h3><p>Films that share a production company with the feature score highest, and up to two make the reel. Shared genres add points; horror ahead of a non-horror feature loses them.</p></div>
    <div><h3>Build to the feature</h3><p>Picks are spread across genres and franchises, then ordered from the lowest score to the highest, so the best match plays last.</p></div>
   </div>
@@ -238,7 +238,7 @@ const IDS='trailer-picker-tdt-ids';
 async function tdtPool(){
  const {o,fi}=st,films=TDT.films;
  const fy=+String(fi.date||st.f.release_date||today()).slice(0,4),ty=+today().slice(0,4);
- const inRange=f=>!f.y||(o.era==='original'?f.y>=fy-1&&f.y<=fy+2:o.era==='coming'?f.y>=ty&&f.y<=ty+2:true);
+ const inRange=f=>!f.y||(o.era==='original'?f.y>=fy-1&&f.y<=fy+2:o.era==='coming'?f.y>=ty-1&&f.y<=ty+2:true);
  let cache={};try{cache=JSON.parse(localStorage.getItem(IDS)||'{}')}catch{}
  const pick=films.filter(inRange),out=[];
  for(let i=0;i<pick.length;i+=8){
@@ -281,7 +281,7 @@ async function findFeature(q){
 /* ---------- candidates ---------- */
 function windowFor(o,fdate){
  if(o.era==='original')return{gte:addDays(fdate,1),lte:addDays(fdate,270),sort:'vote_count.desc'};
- if(o.era==='coming')return{gte:addDays(today(),1),lte:addDays(today(),365),sort:'popularity.desc'};
+ if(o.era==='coming')return{gte:addDays(today(),o.tdt&&!o.lib.length?-270:1),lte:addDays(today(),365),sort:'popularity.desc'};
  return{gte:'',lte:'',sort:'vote_count.desc',votes:300};
 }
 async function poolPage(page){
@@ -333,7 +333,7 @@ function score(m,us){
  if(kidsFilm(ids)!==featKids)s-=12;
  if(us.cert&&us.cert===fi.cert)s+=5;
  if(o.era==='original'&&us.date&&fi.date){const d=days(fi.date,us.date);if(d>0&&d<=270){s+=10*(1-d/270);why.push(d<14?`Opened ${d} days later`:`Opened ${Math.round(d/7)} weeks later`);rules.push('Era')}}
- if(o.era==='coming'&&us.date){why.push(`Opens ${monthYr(us.date)}`);rules.push('Era')}
+ if(o.era==='coming'&&us.date){why.push(`${us.date>today()?'Opens':'Released'} ${monthYr(us.date)}`);rules.push('Era')}
  if(o.era==='any'&&us.date)why.push(`Released ${us.date.slice(0,4)}`);
  if(!why.length)why.push('A popular film in range');
  return {s,why:why.join('. ')+'.',rules,studio,coll,genre:ids[0]||0};
@@ -457,6 +457,7 @@ function render(){
  <div class="body">
  ${n?`<ol class="reel">${reel.map((c,i)=>`<li><div class="pic">${img(c.m,'w185')}</div><div><span class="slot">${slot(i)}</span><h3>${esc(c.m.title)}</h3><div class="meta">${esc([yr(c),c.studio||(c.m.production_companies||[])[0]?.name,(c.m.genres||[]).slice(0,2).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</div><p class="why">${esc(c.why)}</p><div class="chips">${c.swapped?'<span class="new">Swapped in</span>':''}${c.rules.map(r=>`<span>${r}</span>`).join('')} <a href="${trailerUrl(c.m)}" target="_blank" rel="noopener">Watch trailer</a>${c.tdt?` <a href="${esc(c.tdt.u)}" target="_blank" rel="noopener">Download at The Digital Theater</a>`:''}</div></div><div class="side"><span class="rate">${esc(c.us.cert||'Not yet rated')}</span><button type="button" class="swap" data-i="${i}" aria-label="Swap out ${esc(c.m.title)}">Swap</button></div></li>`).join('')}</ol>`:`<p class="note"><strong>No trailers fit.</strong> ${st.lib?'None of the titles in your library pass the rating cap.':st.fixed?'None of the films on The Digital Theater fit these rules. Try Any era or Coming soon, or turn off the Digital Theater filter.':'Try another era, include foreign-language films, or turn off Kids present.'}</p>`}
  ${n&&n<st.o.count?`<p class="note">Only ${n} film${n>1?'s':''} ${st.fixed?'on The Digital Theater ':''}fit the rules for this feature.</p>`:''}
+ ${st.fixed&&st.o.era==='coming'&&reel.some(c=>(c.us.date||'')<=today())?'<p class="note">The Digital Theater posts trailers around release time, so with this filter on, Coming soon also includes films released in the last 9 months.</p>':''}
  ${st.tdtFailed?'<p class="note">The Digital Theater list couldn\'t be loaded, so this reel uses all films.</p>':''}
  ${!fi.cert?'<p class="note">TMDb has no US rating for this feature, so it is treated as R.</p>':''}
  <div class="acts">${n&&pl?`<a class="play" id="play" href="${pl.url}" target="_blank" rel="noopener">Play reel on YouTube</a>`:''}${n?'<button type="button" id="copy">Copy list</button><button type="button" id="again">Try another set</button>':''}<span class="meta" id="msg" role="status">${pl&&pl.missing?`${pl.missing} trailer${pl.missing>1?'s aren\'t':' isn\'t'} on YouTube in TMDb, so the playlist skips ${pl.missing>1?'them':'it'}.`:''}</span></div>
