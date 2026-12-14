@@ -72,9 +72,11 @@ class TableParser(HTMLParser):
 
 def clean(row):
     raw = re.sub(r"\s+", " ", row["title"]).strip()
-    m = re.search(r"\((\d{4})\)?\s*$", raw)
+    # Title is everything before the first "(YYYY". Some rows add trailer notes after it,
+    # e.g. "Top Gun: Maverick (2022) Trailer 1 4K"; some miss the closing bracket.
+    m = re.search(r"\s*\(((?:19|20)\d\d)\)?", raw)
     year = int(m.group(1)) if m else None
-    title = re.sub(r"\s*\(\d{4}\)?\s*$", "", raw).strip()
+    title = raw[:m.start()].strip() if m else raw
     href = row["href"]
     if year is None and href:
         s = re.search(r"-(\d{4})(?:-[a-z-]+)?/?$", urllib.parse.urlparse(href).path)
