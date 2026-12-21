@@ -152,6 +152,20 @@ ol.reel{list-style:none;margin:0;padding:0}
 .play{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;border-radius:999px;background:var(--velvet);color:#fff6f1;font:600 18px Oswald,sans-serif;text-decoration:none}
 .play:hover{background:#9a1a25}
 .note{margin:14px 0 0;color:var(--soft);font-size:15px}
+.kodi{margin-top:26px;border-top:2px solid var(--line);padding-top:6px}
+.kodi summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font:600 22px Oswald,sans-serif}
+.kodi label{display:block;font-size:14px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.kset{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:14px}
+.kodi input[type=text],.kodi select,.kodi textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);color:var(--ink)}
+.kodi input:disabled{opacity:.5}
+.krows{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.krows li{display:grid;grid-template-columns:minmax(0,1.1fr) 150px minmax(0,2fr);gap:8px;align-items:center}
+.krows .kt{font-weight:600;font-size:15px}
+.krows .kt small{display:block;color:var(--soft);font-weight:500;font-size:13px}
+.krows .kf{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;margin:0;color:var(--ink)}
+.krows .kf input{width:20px;height:20px}
+.kodi textarea{min-height:170px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin-top:14px;resize:vertical}
+@media(max-width:700px){.kset{grid-template-columns:minmax(0,1fr)}.krows li{grid-template-columns:minmax(0,1fr) 130px}.krows li>input{grid-column:1/-1}}
 @media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.hero>img{width:96px}.reel li{grid-template-columns:72px minmax(0,1fr)}.reel .pic img,.reel .pic .ph{width:72px}.reel .side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.play{width:100%;justify-content:center}}
 </style>
 <main class="stage">
@@ -459,6 +473,62 @@ async function another(){
 
 /* ---------- render ---------- */
 function msg(t){const m=$('msg');if(m)m.textContent=t}
+const slug=t=>String(t||'').toLowerCase().replace(/&/g,' and ').replace(/['’.]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const hdtUrl=m=>'https://www.hd-trailers.net/movie/'+slug(m.title)+'/';
+const hdtSearch=m=>'https://www.google.com/search?q='+encodeURIComponent('site:hd-trailers.net "'+m.title+'"');
+
+/* ---------- Kodi playlist ---------- */
+const KSTORE='trailer-picker-kodi-v1';
+const kget=()=>{try{return JSON.parse(localStorage.getItem(KSTORE)||'{}')}catch{return{}}};
+const kset=o=>{try{localStorage.setItem(KSTORE,JSON.stringify({...kget(),...o}))}catch{}};
+const winName=t=>String(t||'').replace(/:/g,' -').replace(/[\\/*?"<>|]/g,'').replace(/\s+/g,' ').trim();
+const kroot=()=>(kget().root||'D:\\Media').replace(/[\\/]+$/,'');
+const kext=()=>kget().ext||'.mkv';
+const tName=(m,us)=>winName(m.title)+' ('+String(us?.date||m.release_date||'').slice(0,4)+')';
+function kDefaults(reel,f,fi){
+ for(const c of reel){
+  if(!c.src)c.src=(!c.tdt&&trailerKey(c.m))?'yt':'file';
+  if(!c.pathEdited)c.path=kroot()+'\\trailers\\'+tName(c.m,c.us)+kext();
+ }
+ if(!st.featPathEdited){const n=tName(f,fi);st.featPath=kroot()+'\\movies\\'+n+'\\'+n+'.mkv'}
+ if(st.featOn===undefined)st.featOn=true;
+}
+function kodiPanel(reel,f,fi,slot){
+ kDefaults(reel,f,fi);
+ return `<details class="kodi" id="kodi"${kget().open===false?'':' open'}><summary>Kodi playlist</summary>
+ <div class="kset"><div><label for="kroot">Media folder on the theater PC</label><input type="text" id="kroot" value="${esc(kroot())}" autocomplete="off" spellcheck="false"></div>
+ <div><label for="kext">Trailer file type</label><select id="kext">${['.mkv','.mp4','.mov'].map(e=>`<option${e===kext()?' selected':''}>${e}</option>`).join('')}</select></div></div>
+ <ol class="krows">${reel.map((c,i)=>{const yt=trailerKey(c.m);return `<li><div class="kt">${esc(c.m.title)}<small>${slot(i)}</small></div><select data-ks="${i}" aria-label="Source for ${esc(c.m.title)}"><option value="file"${c.src==='file'?' selected':''}>My file</option><option value="yt"${c.src==='yt'?' selected':''}${yt?'':' disabled'}>YouTube${yt?'':' (none)'}</option></select><input type="text" data-kp="${i}" value="${esc(c.path)}" aria-label="File path for ${esc(c.m.title)}"${c.src==='yt'?' disabled':''} spellcheck="false"></li>`}).join('')}
+ <li><label class="kf"><input type="checkbox" id="kfeat"${st.featOn?' checked':''}> Feature</label><div class="kt"><small>${esc(f.title)}</small></div><input type="text" id="kfpath" value="${esc(st.featPath)}" aria-label="Feature file path"${st.featOn?'':' disabled'} spellcheck="false"></li></ol>
+ <textarea id="m3u" readonly aria-label="Playlist file contents"></textarea>
+ <div class="acts"><button type="button" id="kdl">Download .m3u</button><button type="button" id="kcp">Copy playlist</button><span class="meta" id="kmsg" role="status"></span></div>
+ <p class="note">Save it to your playlists share. File paths assume each trailer is named "Title (Year)" in your trailers folder; edit any path that differs. YouTube lines play through Kodi's YouTube add-on, so the HTPC needs it installed.</p></details>`;
+}
+function m3uText(reel,f){
+ const L=['#EXTM3U'];
+ for(const c of reel){
+  const y=String(c.us.date||c.m.release_date||'').slice(0,4);
+  const k=trailerKey(c.m);
+  L.push(`#EXTINF:-1,Trailer: ${c.m.title} (${y})`);
+  L.push(c.src==='yt'&&k?`plugin://plugin.video.youtube/play/?video_id=${k}&incognito=true`:c.path);
+ }
+ if(st.featOn){L.push(`#EXTINF:-1,${f.title}`);L.push(st.featPath)}
+ return L.join('\r\n')+'\r\n';
+}
+function wireKodi(reel,f,fi){
+ const out=()=>{$('m3u').value=m3uText(reel,f)};
+ const refreshPaths=()=>{for(const c of reel)c.pathEdited=false;st.featPathEdited=false;kDefaults(reel,f,fi);document.querySelectorAll('[data-kp]').forEach(el=>el.value=reel[+el.dataset.kp].path);$('kfpath').value=st.featPath;out()};
+ $('kroot').onchange=e=>{kset({root:e.target.value.trim()||'D:\\Media'});refreshPaths()};
+ $('kext').onchange=e=>{kset({ext:e.target.value});refreshPaths()};
+ document.querySelectorAll('[data-ks]').forEach(el=>el.onchange=()=>{const c=reel[+el.dataset.ks];c.src=el.value;document.querySelector(`[data-kp="${el.dataset.ks}"]`).disabled=c.src==='yt';out()});
+ document.querySelectorAll('[data-kp]').forEach(el=>el.oninput=()=>{const c=reel[+el.dataset.kp];c.path=el.value;c.pathEdited=true;out()});
+ $('kfeat').onchange=e=>{st.featOn=e.target.checked;$('kfpath').disabled=!st.featOn;out()};
+ $('kfpath').oninput=e=>{st.featPath=e.target.value;st.featPathEdited=true;out()};
+ $('kodi').ontoggle=e=>kset({open:e.target.open});
+ $('kcp').onclick=async()=>{try{await navigator.clipboard.writeText($('m3u').value);$('kmsg').textContent='Copied'}catch{$('kmsg').textContent='Copy blocked by the browser'}};
+ $('kdl').onclick=()=>{const b=new Blob([$('m3u').value],{type:'audio/x-mpegurl'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=winName(f.title)+' movie night.m3u';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);$('kmsg').textContent='Downloaded'};
+ out();
+}
 function render(){
  const {f,fi,reel}=st,n=reel.length;
  const ord=['Opener','Second','Third','Fourth','Fifth','Sixth'];
@@ -471,17 +541,19 @@ function render(){
  $('screen').innerHTML=`<div class="hero"${bd}>${f.poster_path?`<img src="${IMG}w342${esc(f.poster_path)}" alt="${esc(f.title)} poster">`:''}<div><div class="kicker">Tonight's feature</div><h2>${esc(f.title)}</h2><div class="meta"><span>${esc([(fi.date||f.release_date||'').slice(0,4),fStudio,f.genres.slice(0,3).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</span><span class="rate">${esc(fi.cert||'NR')}</span></div>${st.alts.length?`<div class="alts">Not this one? ${st.alts.map(a=>`<button type="button" data-id="${a.id}">${esc(a.title)} (${esc((a.release_date||'').slice(0,4))})</button>`).join('')}</div>`:''}</div></div>
 
  <div class="body">
- ${n?`<ol class="reel">${reel.map((c,i)=>`<li><div class="pic">${img(c.m,'w185')}</div><div><span class="slot">${slot(i)}</span><h3>${esc(c.m.title)}</h3><div class="meta">${esc([yr(c),c.studio||(c.m.production_companies||[])[0]?.name,(c.m.genres||[]).slice(0,2).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</div><p class="why">${esc(c.why)}</p><div class="chips">${c.swapped?'<span class="new">Swapped in</span>':''}${c.rules.map(r=>`<span>${r}</span>`).join('')} <a href="${trailerUrl(c.m)}" target="_blank" rel="noopener">Watch trailer</a>${c.tdt?` <a href="${esc(c.tdt.u)}" target="_blank" rel="noopener">Download at The Digital Theater</a>`:''}</div></div><div class="side"><span class="rate">${esc(c.us.cert||'Not yet rated')}</span><button type="button" class="swap" data-i="${i}" aria-label="Swap out ${esc(c.m.title)}">Swap</button></div></li>`).join('')}</ol>`:`<p class="note"><strong>No trailers fit.</strong> ${st.lib?'None of the titles in your library pass the rating cap.':st.fixed?'None of the films on The Digital Theater fit these rules. Try Any era or Coming soon, or turn off the Digital Theater filter.':'Try another era, include foreign-language films, or turn off Kids present.'}</p>`}
+ ${n?`<ol class="reel">${reel.map((c,i)=>`<li><div class="pic">${img(c.m,'w185')}</div><div><span class="slot">${slot(i)}</span><h3>${esc(c.m.title)}</h3><div class="meta">${esc([yr(c),c.studio||(c.m.production_companies||[])[0]?.name,(c.m.genres||[]).slice(0,2).map(g=>g.name).join(', ')].filter(Boolean).join(' · '))}</div><p class="why">${esc(c.why)}</p><div class="chips">${c.swapped?'<span class="new">Swapped in</span>':''}${c.rules.map(r=>`<span>${r}</span>`).join('')} <a href="${trailerUrl(c.m)}" target="_blank" rel="noopener">Watch trailer</a>${c.tdt?` <a href="${esc(c.tdt.u)}" target="_blank" rel="noopener">Download at The Digital Theater</a>`:''} <a href="${hdtUrl(c.m)}" target="_blank" rel="noopener">HD-Trailers</a> <a href="${hdtSearch(c.m)}" target="_blank" rel="noopener" title="Search HD-Trailers.net if the direct link isn't found">(search)</a></div></div><div class="side"><span class="rate">${esc(c.us.cert||'Not yet rated')}</span><button type="button" class="swap" data-i="${i}" aria-label="Swap out ${esc(c.m.title)}">Swap</button></div></li>`).join('')}</ol>`:`<p class="note"><strong>No trailers fit.</strong> ${st.lib?'None of the titles in your library pass the rating cap.':st.fixed?'None of the films on The Digital Theater fit these rules. Try Any era or Coming soon, or turn off the Digital Theater filter.':'Try another era, include foreign-language films, or turn off Kids present.'}</p>`}
  ${n&&n<st.o.count?`<p class="note">Only ${n} film${n>1?'s':''} ${st.fixed?'on The Digital Theater ':''}fit the rules for this feature.</p>`:''}
  ${st.fixed&&st.o.era==='coming'&&reel.some(c=>(c.us.date||'')<=today())?'<p class="note">The Digital Theater posts trailers around release time, so with this filter on, Coming soon also includes films released in the last 9 months.</p>':''}
  ${st.tdtFailed?'<p class="note">The Digital Theater list couldn\'t be loaded, so this reel uses all films.</p>':''}
  ${!fi.cert?'<p class="note">TMDb has no US rating for this feature, so it is treated as R.</p>':''}
  <div class="acts">${n&&pl?`<a class="play" id="play" href="${pl.url}" target="_blank" rel="noopener">Play reel on YouTube</a>`:''}${n?'<button type="button" id="copy">Copy list</button><button type="button" id="again">Try another set</button>':''}<span class="meta" id="msg" role="status">${pl&&pl.missing?`${pl.missing} trailer${pl.missing>1?'s aren\'t':' isn\'t'} on YouTube in TMDb, so the playlist skips ${pl.missing>1?'them':'it'}.`:''}</span></div>
+ ${n?kodiPanel(reel,f,fi,slot):''}
  </div>`;
  const cp=$('copy');if(cp)cp.onclick=async()=>{const t=[...reel.map(c=>`${c.m.title} (${yr(c)}) ${c.us.cert||'NR'}`),`Feature: ${f.title}`].join('\n');try{await navigator.clipboard.writeText(t);msg('Copied')}catch{msg('Copy blocked by the browser')}};
  const ag=$('again');if(ag)ag.onclick=another;
  document.querySelectorAll('.swap').forEach(b=>b.onclick=()=>swap(+b.dataset.i,b));
  document.querySelectorAll('.alts button').forEach(b=>b.onclick=()=>{$('movie').value=b.textContent;run(+b.dataset.id)});
+ if(n)wireKodi(reel,f,fi);
 }
 
 $('f').addEventListener('submit',e=>{e.preventDefault();run()});
