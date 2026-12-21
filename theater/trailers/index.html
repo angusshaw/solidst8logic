@@ -481,16 +481,16 @@ const hdtSearch=m=>'https://www.google.com/search?q='+encodeURIComponent('site:h
 const KSTORE='trailer-picker-kodi-v1';
 const kget=()=>{try{return JSON.parse(localStorage.getItem(KSTORE)||'{}')}catch{return{}}};
 const kset=o=>{try{localStorage.setItem(KSTORE,JSON.stringify({...kget(),...o}))}catch{}};
-const winName=t=>String(t||'').replace(/:/g,' -').replace(/[\\/*?"<>|]/g,'').replace(/\s+/g,' ').trim();
+const winName=t=>String(t||'').replace(/\s*:\s*/g,' ').replace(/[\\/*?"<>|]/g,'').replace(/\s+/g,' ').trim();
 const kroot=()=>(kget().root||'D:\\Media').replace(/[\\/]+$/,'');
 const kext=()=>kget().ext||'.mkv';
 const tName=(m,us)=>winName(m.title)+' ('+String(us?.date||m.release_date||'').slice(0,4)+')';
 function kDefaults(reel,f,fi){
  for(const c of reel){
   if(!c.src)c.src=(!c.tdt&&trailerKey(c.m))?'yt':'file';
-  if(!c.pathEdited)c.path=kroot()+'\\trailers\\'+tName(c.m,c.us)+kext();
+  if(!c.pathEdited)c.path=kroot()+'\\Trailers\\'+tName(c.m,c.us)+kext();
  }
- if(!st.featPathEdited){const n=tName(f,fi);st.featPath=kroot()+'\\movies\\'+n+'\\'+n+'.mkv'}
+ if(!st.featPathEdited){const n=tName(f,fi);st.featPath=kroot()+'\\Movies\\'+n+'\\'+n+'.mkv'}
  if(st.featOn===undefined)st.featOn=true;
 }
 function kodiPanel(reel,f,fi,slot){
@@ -502,7 +502,7 @@ function kodiPanel(reel,f,fi,slot){
  <li><label class="kf"><input type="checkbox" id="kfeat"${st.featOn?' checked':''}> Feature</label><div class="kt"><small>${esc(f.title)}</small></div><input type="text" id="kfpath" value="${esc(st.featPath)}" aria-label="Feature file path"${st.featOn?'':' disabled'} spellcheck="false"></li></ol>
  <textarea id="m3u" readonly aria-label="Playlist file contents"></textarea>
  <div class="acts"><button type="button" id="kdl">Download .m3u</button><button type="button" id="kcp">Copy playlist</button><span class="meta" id="kmsg" role="status"></span></div>
- <p class="note">Save it to your playlists share. File paths assume each trailer is named "Title (Year)" in your trailers folder; edit any path that differs. YouTube lines play through Kodi's YouTube add-on, so the HTPC needs it installed.</p></details>`;
+ <p class="note">Save it to your playlists share. File paths assume each trailer is named "Title (Year).mkv" in your Trailers folder; edit any that differ, such as "Title (Year) Trailer 2.mkv". YouTube lines play through Kodi's YouTube add-on, so the HTPC needs it installed.</p></details>`;
 }
 function m3uText(reel,f){
  const L=['#EXTM3U'];
